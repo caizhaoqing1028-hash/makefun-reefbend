@@ -25,7 +25,9 @@ export function fightTick(f, reel, steer) {
   f.pull += clamp(steer - f.pull, -d * 4, d * 4)
   const load = Math.abs(f.pull)
   const strain = rush ? 34 * power : quiet ? -20 : 4
-  const drag = reel ? (quiet ? 6 : 19) * f.rig.speed : -43 * f.rig.brake
+  // The clutch feathers the last bit of tension while a fish is still pulling.
+  const feather = !quiet && f.tension < 16 ? .65 : 1
+  const drag = reel ? (quiet ? 6 : 19) * f.rig.speed : -43 * f.rig.brake * feather
   f.tension += (strain + drag + load * (rush ? 29 : 23)) * d
   if (reel && quiet && f.tension < 32) f.tension += 45 * d
   f.tension = clamp(f.tension, 0, 100)
@@ -35,17 +37,23 @@ export function fightTick(f, reel, steer) {
   // Under load, line can peel off even against the clutch.
   const payout = rush ? (reel ? .32 : 1.45) * power : reel ? 0 : .26
   f.distance += d * (payout - (reel ? (quiet ? 2.8 : rush ? .24 : 1.02) * f.rig.speed : 0))
-  f.lane += d * ((rush ? f.side * power * (reel ? 1.32 : 2.48) : 0) + f.pull * (rush ? 2.15 : 3.35))
+  // Let the clutch slip and lever off the lip. Recovery costs retrieved line.
+  const lift = f.scrape && !reel && f.pull * f.lane < 0
+  const sweep = lift ? 5.8 : rush ? 2.15 : 3.35
+  f.lane += d * ((rush ? f.side * power * (reel ? 1.32 : 2.48) : 0) + f.pull * sweep)
   if (Math.abs(f.lane) >= f.wall) {
     f.lane = Math.sign(f.lane) * f.wall
     f.scrape += d
     if (f.scrape >= .92) f.end = 'Reef snag'
   } else if (f.scrape && Math.abs(f.lane) < f.wall - .18) {
     f.saves++
+    f.distance += 1.25
+    f.lane -= Math.sign(f.lane) * 1.2
     f.scrape = 0
     f.fray = 1.2
   }
   f.fray = Math.max(0, f.fray - d)
+  if (f.end) return
   if (f.tension >= 100) f.end = 'Line snapped'
   else if (f.slack >= 1.05) f.end = 'Slack hook'
   else if (f.distance >= f.rig.spool) f.end = 'Empty spool'
