@@ -28,21 +28,39 @@ export function wetSkin(light,mask,pattern){
   const material=new T.MeshPhongMaterial({color:light,map:pattern,shininess:117,specular:0x777e8a,side:T.DoubleSide})
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 flank;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nflank=position;')
-    shader.fragmentShader='varying vec3 flank;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.fragmentShader=`varying vec3 flank;
+      float wetDot(vec2 p){
+        vec3 s=fract(vec3(p.xyx)*vec3(.1172,.173,.091));
+        s+=dot(s,s.yzx+23.337);
+        return fract((s.x+s.y)*s.z);
+      }
+      float wetNoise(vec2 uv){
+        vec2 p=floor(uv),u=fract(uv);
+        u=u*u*(3.-2.*u);
+        return mix(mix(wetDot(p),wetDot(p+vec2(1.,0.)),u.x),
+        mix(wetDot(p+vec2(0.,1.)),wetDot(p+1.),u.x),u.y);
+      }
+    `+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 N=normalize(normal);
       vec3 V=normalize(vViewPosition);
+      vec2 coord=(flank.xy+flank.zz*vec2(.314,.436))*vec2(132.,160.);
+      float grain=wetNoise(coord*.573)*.31+wetNoise(coord*1.34)*.284+wetNoise(coord*3.84)*.291+wetNoise(coord*9.85)*.114;
+      float sheen=wetNoise(coord*vec2(1.04,3.46))*wetNoise(coord*vec2(.46,1.91));
+      N=normalize(N+vec3((grain-.486)*.093,(sheen-.243)*.071,0.));
       vec3 R=reflect(-V,N);
       float facing=abs(dot(N,V));
       float rim=pow(1.-facing,2.9);
       float spec=max(0.,dot(R,normalize(vec3(-.456,.75,.51))));
       float grains=fract(sin(dot(floor(flank.xy*1467.+flank.zz*1511.),vec2(33.18,47.41)))*4875.);
-      float gloss=pow(spec,16.)*.38+pow(spec,120.)*.69;
-      vec3 stripe=vec3(.33,.56,.67)*smoothstep(.2,.38,R.y)*smoothstep(.81,.43,R.y);
+      float gloss=pow(spec,16.)*.29+pow(spec,148.)*.71;
+      vec3 stripe=vec3(.33,.56,.67)*smoothstep(.17,.31,R.y)*(1.-smoothstep(.43,.75,R.y));
       vec3 ambient=mix(vec3(.07,.17,.18),vec3(.014,.092,.26),R.y*.5+.5);
       vec3 reflectLight=stripe*.58+vec3(.81,1.,1.)*gloss+ambient*(.69-.31*N.y);
-      reflectLight*=.63+grains*.69;
-      vec3 edge=mix(vec3(.09,.46,.53),vec3(1.,.74,.34),smoothstep(-.4,.27,N.y));
-      outgoingLight=outgoingLight*(.82+.23*grains)+reflectLight*${mask.toFixed(2)}+rim*edge*.64;
+      reflectLight*=.42+grains*.33+.61*grain+.67*sheen;
+      vec3 edge=mix(vec3(.045,.352,.414),vec3(.74,.87,.99),smoothstep(-.4,.27,N.y));
+      float waterBeads=smoothstep(.69,.931,wetNoise(coord*3.864+21.)*wetNoise(coord*1.86));
+      vec3 specularDrop=vec3(.71,.94,.98)*waterBeads*(.22+.76*gloss+.53*rim);
+      outgoingLight=outgoingLight*(.57+.17*grains+.57*grain)+reflectLight*${mask.toFixed(2)}+rim*edge*.71+specularDrop;
       #include <opaque_fragment>
     `)
   }

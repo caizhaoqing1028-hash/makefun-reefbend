@@ -48,7 +48,7 @@ void main(){
   vec3 soften=vec3(0.);
   float farFocus=smoothstep(14.,37.,d);
   float closeFocus=1.-smoothstep(1.5,4.2,d);
-  float radius=mix(.54,2.29,farFocus+.72*closeFocus);
+  float radius=mix(.54,1.684,farFocus+.72*closeFocus);
   float tol=max(.018,.006*d);
   for(int i=0;i<16;i++){
     float fi=float(i);
@@ -95,7 +95,7 @@ void main(){
     col*=1.-smoothstep(.26,.86,vignette)*(.31+.64*abyss);
     col*=mix(1.,.45,abyss*smoothstep(5.,10.,d));
   }else{
-    col+=vec3(1.,.62,.21)*exp(-10.*sun)*.136*smoothstep(6.,50.,d);
+    col+=mix(vec3(.56,.82,1.),vec3(1.,.62,.21),golden)*exp(-10.*sun)*.127*smoothstep(6.,50.,d);
     col+=vec3(.024,.06,.04)*caustic(pos.xz)*smoothstep(-.19,.09,pos.y)*(1.-smoothstep(.15,.4,pos.y));
   }
   float lum=gray(col);

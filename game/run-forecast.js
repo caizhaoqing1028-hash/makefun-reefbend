@@ -75,6 +75,7 @@ function reefNeedle(c,g,shot,options){
 }
 function instruction(f,options){
   if(f.scrape)return 'Release + '+keyFor(-Math.sign(f.lane))+' to free the line'
+  if(f.motor>0)return 'Tow used   /   +3 m out'
   if(f.fray>0)return 'Line saved   /   +1.25 m out'
   if(f.glide>0)return 'Rode the wake!   −2 m'
   if(f.slack>0)return 'Slack!   Take up line'
@@ -139,7 +140,7 @@ export function drawReadout(c,g,shot){
   line(c,554,609,554+265*clamp(remaining(f)/span,0,1),609,tone,3)
   label(c,instruction(f,choices),552,640,20,milk,'left',720,267)
   const band=wakeBand(f)
-  const note=band?'Wake   '+band[0].toFixed(1)+'–'+band[1].toFixed(1)+' m   /   22–78%':'A / D   Turn the fish'
+  const note=f.grazed?'Wake lost until next run':band?'Wake   '+band[0].toFixed(1)+'–'+band[1].toFixed(1)+' m   /   22–78%':'A / D   Turn the fish'
   label(c,note,552,673,17,mint,'left',630,266)
   outcomes(c,g,choices)
   c.restore()

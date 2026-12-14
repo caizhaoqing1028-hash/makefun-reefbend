@@ -1,4 +1,4 @@
-import {T, v, group, mesh, drum, hoop, beam, curve, stone, ball, cube, bake, rng, tau, surface, sat, mix} from './model-kit.js'
+import {T, v, group, mesh, drum, hoop, beam, curve, stone, ball, cube, bake, rng, tau, surface, sat, mix,canvasMap} from './model-kit.js'
 const {PI,sin,cos,abs,pow}=Math
 const slate=0x243038,iron=0x19232b,clay=0x674234,glass=0xc1d8d9,snow=0xa4d5e1
 const lamp=new T.MeshBasicMaterial({color:0xffc061,fog:false})
@@ -65,16 +65,29 @@ function wreck(p,x,y,z,size,under=false){
     for(let j=0;j<3;j++){
       const a=top-1-j*1.9
       beam(hull,iron,[x-.7+j*.17,a,-1.6],[x+.91+j*.38,a,1.29],.061)
-      if(i===1||j===2)continue
+      if(j===2)continue
       mesh(hull,surface(14,7,(u,t)=>[x-.7+j*.17+(1.61+.21*j)*u+.46*sin(t*PI),
-        a-t*(1.63+.32*sin(u*66.)+.22*cos(u*13)),3*u-1.6]),0x4c4a42)
+        a-t*(1.63+.32*sin(u*66.)+.22*cos(u*13)),3*u-1.6]),under?0x4c4a42:i===1?0x6a2d20:0xa89f83)
     }
+    if(!under)mesh(hull,surface(8,4,(u,t)=>[x+u*2.123,top-.406*t*(1-u)+sin(u*7.34)*.13,.28*sin(8*u)]),0x8a241c)
+  }
+  if(!under){
+    for(let k=0;k<2;k++){
+      const s=k?1:-1
+      for(let j=0;j<17;j++)cube(hull,j%3?iron:lamp,-4.51+.556*j,.659,s*(.721+sin(PI*j/16)*.324),.235,.194,.227)
+      beam(hull,iron,[5.21,1.61,0],[8.4,2.48,0],.116,.07)
+      beam(hull,iron,[2.212,6.34,0],[8.38,2.48,0],.023)
+      beam(hull,iron,[-3.707,8.142,0],[-5.26,1.212,s*.325],.021)
+    }
+    cube(hull,clay,-3.911,2.144,0,2.9,1.626,2.015)
+    cube(hull,iron,-3.907,2.924,0,3.04,.18,2.173)
+    for(let j=0;j<7;j++)cube(hull,lamp,-5.113+.398*j,2.51,1.033,.201,.334,.089)
   }
 }
 function cathedral(p,x,y,z){
   const city=group(p,x,y,z)
   for(let i=-3;i<=3;i++){
-    const xx=i*1.47,h=6.731-abs(i)*1.41
+    const xx=i*1.47,h=6.131-abs(i)*1.08+(abs(i)===2?1.63:0)
     cube(city,slate,xx,h*.5,0,1.36,h,1.9)
     drum(city,iron,xx,h+h*.28,0,.01,h*.566,.968,4)
     beam(city,iron,[xx,h*1.37,0],[xx,h*1.67,0],.043)
@@ -85,6 +98,25 @@ function cathedral(p,x,y,z){
       for(let j=0;j<4;j++)cube(city,(j+i)%3===0?lamp:iron,xx+.23*side,h*(.28+.191*j),.979,.079,h*.134,.09)
     }
   }
+  cube(city,slate,0,2.064,1.314,3.73,4.41,2.06)
+  for(const s of [-1,1]){
+    cube(city,iron,s*.926,4.81,1.425,2.311,.149,2.66).rotation.z=-s*.659
+    for(let j=0;j<6;j++){
+      const x=s*(1.8+j*.444)
+      curve(city,slate,[[x,-.9,2.534],[x,1.661,2.44],[x-.511*s,2.89,2.129]],.084,8,4)
+    }
+    drum(city,iron,1.853*s,2.021,2.313,.11,4.39,.241,8)
+    drum(city,slate,1.853*s,4.772,2.313,.001,1.51,.33,8)
+  }
+  const window=drum(city,lamp,0,3.315,2.391,.746,.036,.746,32)
+  window.rotation.x=PI/2
+  for(let j=0;j<12;j++){
+    const a=j*PI/6
+    beam(city,iron,[0,3.315,2.47],[.804*cos(a),3.315+.804*sin(a),2.47],.041)
+  }
+  for(const r of [.279,.75,.914])hoop(city,iron,0,3.315,2.461,r,.061,36)
+  cube(city,iron,0,.851,2.362,1.181,1.963,.112)
+  for(let i=0;i<7;i++)cube(city,lamp,-.44+i*.148,1.035,2.439,.033,1.753,.031)
 }
 function platform(p,x,z){
   const rig=group(p,x,0,z)
@@ -102,6 +134,116 @@ function platform(p,x,z){
   cube(rig,0x574d40,3,6.74,0,6,2.84,4)
   for(let j=0;j<22;j++)cube(rig,lamp,j*.61-6.4,5.36,4.02,.129,.112,.131)
   for(const s of [-1,1])beam(rig,slate,[s*5,7,0],[s*11.31,11.97,0],.251,.091)
+  for(const s of [-1,1]){
+    beam(rig,iron,[s*11.31,11.97,0],[s*11.31,6.41,0],.034)
+    cube(rig,0xc5702c,s*11.31,6.37,0,.53,.447,.615)
+    for(let j=0;j<12;j++){
+      const a=5+6.31*j/12,b=7+4.97*j/12
+      beam(rig,0xb3782c,[a*s,b,0],[(a+.69)*s,b-.31,0],.086)
+      beam(rig,0x5a4636,[a*s,b-.753,0],[(a+.57)*s,b-.31,0],.058)
+    }
+    for(let j=0;j<4;j++)drum(rig,0x85523b,s*(j*.446+3.5),7.9,-.244,.143,2.3+j*.169,.187)
+  }
+  for(let j=0;j<4;j++)drum(rig,iron,1.1+j*1.074,8.271,0,.39,1.29,.412)
+  cube(rig,lamp,0,16,0,.26,.241,.265)
+}
+function caldera(root,x,z,r){
+  const origin=group(root,x,0,z)
+  const profile=(u,t)=>{
+    const a=u*tau
+    const q=1-t
+    const power=.93+.08*sin(a*7+.31*t)+.077*cos(a*13-.4*t)+.061*sin(a*31+.13*t)
+    const radius=(1.496+9.172*q**1.514)*power
+    const elevation=9.31*t-.41+.214*sin(a*11+3*t)+.146*sin(a*37+4.61*t)+.489*cos(a*4)
+    return [cos(a)*radius,elevation,sin(a)*radius]
+  }
+  const peak=surface(114,36,profile).toNonIndexed()
+  peak.computeVertexNormals()
+  mesh(origin,peak,0x3f2524)
+  const lava=new T.MeshBasicMaterial({color:0xff4a13})
+  const core=new T.MeshBasicMaterial({color:0xffcc74})
+  for(let i=0;i<27;i++){
+    const p=[]
+    const from=r(),limit=.312+.69*r()
+    const bias=r()-.5
+    for(let j=0;j<=44;j++){
+      const u=j/44
+      const loc=profile(from+sin(j*.72)*.0013+sin(j*.184)*.0021+bias*u*.037,1-u*limit)
+      loc[0]*=1.021;loc[2]*=1.021
+      loc[1]+=.034
+      p.push(loc)
+    }
+    curve(origin,lava,p,.024+.048*r(),44,5)
+    if(i%2)curve(origin,core,p.slice(0,18),.024,21,4)
+  }
+  drum(origin,core,0,8.96,0,1.416,.246,1.34)
+  const cinderMap=canvasMap(144,144,c=>{
+    const g=c.createRadialGradient(72,72,0,72,72,72)
+    g.addColorStop(0,'#ffffff');g.addColorStop(.56,'#eeeeee58');g.addColorStop(1,'#aaaaaa00')
+    c.fillStyle=g;c.fillRect(0,0,144,144)
+  })
+  const plume=[]
+  for(let j=0;j<28;j++){
+    const f=new T.Sprite(new T.SpriteMaterial({map:cinderMap,transparent:true,depthWrite:false,color:0x472522}))
+    origin.add(f);plume.push(f)
+  }
+  return time=>{
+    plume.forEach((o,j)=>{
+      const u=(time*.167+j/plume.length)%1
+      o.position.set(.51*sin(j*2.34)+u*u*9.74,8.89+u*9.14,.71*cos(j*2.41)+u)
+      o.scale.setScalar(3.9+u*7.4)
+      o.material.opacity=.93*(1-u)
+      o.material.rotation=1.3*j+time*.43
+      o.material.color.set(u<.21?0xff5114:0x2c2432)
+    })
+  }
+}
+function mangroves(p,r,x,z){
+  const island=group(p,x,0,z)
+  for(let j=0;j<22;j++){
+    const u=(r()-.5)*25,w=(r()-.5)*8,h=2+4*r()
+    if(abs(u)<3.8)continue
+    const tilt=.96*(r()-.5)
+    const a=v(u,.73,w),b=v(u+tilt,h*.51,w),tip=v(u+.71*tilt,h,w+.25)
+    curve(island,0x201c1a,[a,b,tip],.153,10,6)
+    for(let i=0;i<6;i++){
+      const out=2.43*i
+      const root=v(u+cos(out),-.16,w+sin(out))
+      curve(island,0x322b21,[b,root.clone().add(v(.12,.923,.13)),root],.091,8,5)
+      const crown=tip.clone().add(v(r()*3.61-1.81,r()-.7,r()*3.41-1.714))
+      curve(island,0x151f1a,[b,b.clone().lerp(crown,.611).add(v(0,.59,.11)),crown],.071,8,4)
+      if((i+j)%4!==0){
+        const patch=stone(island,[0x223b28,0x39533d,0x162f2b][i%3],...crown.toArray(),1.13+r(),.384+.44*r(),1.517)
+        patch.rotation.set(r()*.27,r(),.14*r())
+        for(let k=0;k<4;k++){
+          const xx=crown.x+.99*r()-.471
+          curve(island,0x314735,[[xx,crown.y,crown.z],[xx-.117,crown.y-.881,crown.z+.14],[xx+.07,crown.y-r()*1.79-1,crown.z+.19]],.026,5,3)
+        }
+      }
+    }
+  }
+}
+function basaltArch(root,x,z,r){
+  const ring=surface(134,28,(u,t)=>{
+    const a=PI*u,b=t*tau
+    const strata=1.6+.4*sin(19*a+.68*sin(b))+.246*sin(39*a+2*b)+.178*sin(9*b+1.2*a)
+    const radial=7.016+cos(b)*strata+.17*sin(24*a)
+    return [x+cos(a)*radial,-.343+sin(a)*radial*.886+.34*sin(a*4),z+sin(b)*strata*1.44]
+  }).toNonIndexed()
+  ring.computeVertexNormals()
+  mesh(root,ring,0x7a4438)
+  for(const sign of [-1,1]){
+    for(let j=0;j<37;j++){
+      const a=r()*tau
+      crag(root,r,x+sign*7.31+cos(a)*1.806,-.82,z+sin(a)*2.84,1.11,1.37+r()*3.13,.977,j%2?0x61443f:0x684135)
+    }
+  }
+  for(let j=0;j<44;j++){
+    const a=r()*PI
+    const y=sin(a)*7.12-.13
+    const width=r()*.67+.356
+    stone(root,j%3===0?0x374b33:0x455235,x+8*cos(a),y,z-.13,width,.183+.22*r(),width*.87)
+  }
 }
 function crag(root,r,x,y,z,w,h,d,shade=slate,close=false){
   const seed=r()*49
@@ -185,40 +327,31 @@ export function makeIsland(root,site){
     const d=49+r()*28
     crag(distant,r,d*sin(a),-1,-d*cos(a),3+r()*9,2+r()*9.6,6,site===2?snow:slate)
   }
-  let light
+  let light,plume
   const x=-11.36,z=-33
-  if(site===0||site===3||site===4||site===7){
+  if(site===0||site===4){
     for(let j=0;j<54;j++){
       const a=tau*r(),d=r()*8.59,main=1-d/8.59
       const h=.91+main*(2.41+r()*1.11)
       crag(distant,r,x+d*sin(a),-.42,z+d*cos(a)*.54,1+r()*2,h,1+r()*1.73,[slate,iron,0x344145][j%3])
     }
     if(site===0)light=lighthouse(distant,x,3.16,z)
-    if(site===3){
-      for(let j=0;j<50;j++){
-        const a=PI*j/49
-        crag(distant,r,x+7*cos(a),-.58+sin(a)*8,z,.86+r()*1.51,1.51+r()*1.63,2.72,iron)
-      }
-    }
-    if(site===4)cathedral(distant,x,2,z)
-    if(site===7){
-      for(let i=0;i<21;i++){
-        const a=r()*tau,d=r()*3.76
-        const px=x+cos(a)*d
-        crag(distant,r,px,.2,z+sin(a)*d,1.6,4+r()*5,2.1,0x42322f)
-        beam(distant,lamp,[px,6,z+d+2],[px+.5,1,z+d+4],.046)
-      }
-    }
+    if(site===4)cathedral(distant,x,1.69,z)
   }
-  if(site===1||site===6)wreck(distant,x,-.19,z,1.08)
+  if(site===3)basaltArch(distant,x,z,r)
+  if(site===7)plume=caldera(distant,x,z,r)
+  if(site===1){
+    wreck(distant,x,-.19,z,1.06)
+    wreck(distant,x+9,-.61,z-6,.585)
+    wreck(distant,x-7,-.46,z-3,.57)
+  }
   if(site===5)platform(distant,x,z)
   if(site===2){
     for(let j=0;j<23;j++)crag(distant,r,x+r()*11-6,-1,z+r()*7,2.45,2+r()*8,3,j%2?0x5098af:snow)
   }
-  if(site===6)for(let j=0;j<58;j++){
-    const xx=x+r()*17-8,h=1+r()*5.1
-    beam(distant,slate,[xx,-.6,z+1],[xx-.44,h,z+.13],.14,.008)
-    for(let i=0;i<3;i++)beam(distant,slate,[xx-.236,h*.57,z+.45],[xx+r()-.53,h*r()*.5+h*.51,z+r()],.067,.013)
+  if(site===6){
+    mangroves(distant,r,x,z)
+    wreck(distant,x,-.86,z+2,.65)
   }
   bake(distant,false)
   const gulls=[]
@@ -230,6 +363,7 @@ export function makeIsland(root,site){
   darkWater(floor,r,site)
   return {floor,shore,update(t){
     if(light)light.rotation.set(0,t*.627,1.48)
+    if(plume)plume(t)
     gulls.forEach(([p,wings],i)=>{
       p.position.set(-13+9*sin(i*2+t*.077),4.1+sin(i*57+t*.514)*1.94,-16+i*.327)
       p.scale.setScalar(.323+.079*(i%4))

@@ -2,7 +2,7 @@ import {ink,milk,gold,mint,red,box,oval,line,label,local,sin,cos,gradient,serif,
   panel,shade,shadow,rule,compass,jewel,kgText,arc,PI} from './paint.js'
 import {fishery,rods,coasts,resident,tides,weather} from './tidewater.js'
 import {challenge,total,unsold,tagLevel,lengthOf} from './catch-log.js'
-import {button,oceanFrame} from './on-water.js'
+import {button} from './on-water.js'
 
 const muted='#a9c6d2'
 const money=val=>'$'+val.toLocaleString('en-US')
@@ -10,7 +10,7 @@ const disposition=item=>item.sold?'SOLD':item.tagged?'TAGGED':'KEPT'
 const bestCatch=d=>d.log.reduce((a,b)=>!a||a.value<b.value?b:a,null)
 const tally=d=>Object.keys(d.best).length+' / '+fishery.length
 const lengthText=metres=>metres<1?Math.round(metres*100)+' cm':metres.toFixed(2)+' m'
-function display(c,g,kind,atlas=false){
+function display(c,g,kind,oceanFrame,atlas=false){
   const x=atlas?370:351,y=atlas?307:235
   const yaw=(g.yaw??0)-.067
   oceanFrame(g,{kind,x,y,width:atlas?660:645,height:atlas?336:264,yaw,spin:atlas?.316:.193})
@@ -44,10 +44,10 @@ function ruler(c,kind,item){
   label(c,'Est. length   '+lengthText(len),x+w,y+17,15,muted,'right',650)
   caps(c,'Drag to turn   /   A  D',x+w/2,y+17,12,muted,'center',295,1.3)
 }
-function sample(c,g,item,land){
+function sample(c,g,item,land,oceanFrame){
   const d=g.day,over=d.casts===5
   const fish=fishery[item?.id]
-  display(c,g,fish)
+  display(c,g,fish,oceanFrame)
   shadow(c)
   compass(c,55,53,.813)
   caps(c,land?(item.record?'Personal best    /    Weighed':'Catch weighed'):over?'Expedition complete':'Tackle house',92,35,15,gold)
@@ -155,9 +155,9 @@ function report(c,g,item){
   button(c,g,'book',474,621,317,62,'B   Shop & log',milk,20)
   button(c,g,'back',808,621,434,62,over?'Space   See day report':item.sold?'Space   Next cast':'Space   Keep & cast again',gold,20)
 }
-function history(c,g){
+function history(c,g,oceanFrame){
   const d=g.day
-  display(c,g,null)
+  display(c,g,null,oceanFrame)
   box(c,0,0,1280,720,0,'#03121cf4')
   caps(c,'Logbook    /    Last seven expeditions',55,52,16,gold)
   serif(c,'Return passages',55,106,40)
@@ -175,13 +175,13 @@ function history(c,g){
   if(!d.archive.length)label(c,'Start your next day to archive this expedition.',640,374,23,milk,'center')
   button(c,g,'back',443,619,393,57,'B   Back to the log',gold)
 }
-export function dockView(c,g){
+export function dockView(c,g,oceanFrame){
   const d=g.day
   const land=g.mode==='land'
-  if(g.mode==='history')return history(c,g)
+  if(g.mode==='history')return history(c,g,oceanFrame)
   if(g.mode==='lost'){
     const fish=g.spot?.fish
-    display(c,g,fish)
+    display(c,g,fish,oceanFrame)
     caps(c,'Cast '+d.casts+' of 5   /   Lost',756,154,16,red)
     serif(c,g.why,754,219,41,milk,'left',479)
     label(c,fish?.name??'No target',756,280,24,gold)
@@ -200,7 +200,7 @@ export function dockView(c,g){
   }
   const item=land?d.log.at(-1):bestCatch(d)
   c.save()
-  sample(c,g,item,land)
+  sample(c,g,item,land,oceanFrame)
   journal(c,g,land)
   c.restore()
   if(land)report(c,g,item)
@@ -214,11 +214,11 @@ function habitat(f){
   const when=tides[[1,0,2][Math.floor(f.slot/3)]]
   return when+'    /    '+Math.max(1,f.depth-Number(f.slot>5))+' m deep'+(f.slot===2?'    /    No storm':'')
 }
-export function fieldGuide(c,g){
+export function fieldGuide(c,g,oceanFrame){
   const d=g.day
   const kind=resident(g.page,g.pick)
   const caught=d.best[kind.name]
-  display(c,g,kind,true)
+  display(c,g,kind,oceanFrame,true)
   c.save()
   shadow(c)
   compass(c,54,49,.827)

@@ -1,9 +1,10 @@
-import { fightTick, hookFish, clamp, step } from './line-fight.js'
+import { fightTick, hookFish, clamp, step, motorTow } from './line-fight.js'
 import { inspectCast, shoals, rods, coasts, currents, castPath, fishery, resident } from './tidewater.js'
 import { newDay, weigh, storeDay, tagCatch, sell, fitRig, unsold } from './catch-log.js'
 
 export function launch(day,sound) {
   const g={day,sound,clock:0,keys:new Set(),buttons:[],paused:false,muted:false,notice:'',yaw:0}
+  try{g.muted=localStorage.getItem('reefbend.sound')==='off'}catch{}
   ready(g,day.trail===day.site?1:0)
   return g
 }
@@ -23,14 +24,37 @@ function enter(g,next) {
 function ready(g,index) {
   g.spot=null
   g.f=null
-  if(g.day.pin!=null&&g.day.casts<5)plotCourse(g)
+  if(g.day.pin!=null&&g.day.casts<5&&!otherTrail(g.day))plotCourse(g)
   else focusSchool(g,index)
   enter(g,g.day.casts<5?'aim':'dock')
+}
+function otherTrail(d){
+  return d.trail!==null&&d.trail!==fishery[d.pin]?.site
 }
 export function focusSchool(g,index) {
   const school=shoals(g.day)[index]
   g.target=index
   g.aim={metres:school.metres,x:school.x}
+}
+function chart(g,cmd){
+  const trip=g.trip
+  if(cmd==='back'||cmd==='chart'){enter(g,'aim');return}
+  if(cmd==='sail'){
+    const {site,tide,sky}=trip
+    Object.assign(g.day,{site,tide,sky})
+    const spot=shoals(g.day)[trip.index]
+    g.day.depth=spot.depth
+    focusSchool(g,trip.index)
+    enter(g,'aim')
+    g.sound('save')
+    return
+  }
+  if(cmd==='tide')trip.tide=(trip.tide+1)%3
+  if(cmd==='sky')trip.sky=(trip.sky+1)%3
+  if(cmd==='target')trip.index=(trip.index+1)%3
+  if(cmd.startsWith('water'))trip.site=Number(cmd.slice(5))
+  if(cmd.startsWith('group'))trip.index=Number(cmd.slice(5))
+  if(cmd==='next'||cmd==='previous')trip.site=(trip.site+coasts.length+(cmd==='next'?1:-1))%coasts.length
 }
 export function openGuide(g){
   g.origin=g.mode
@@ -101,7 +125,7 @@ function shop(g,cmd) {
       if(g.mode==='confirm'||g.mode==='history')enter(g,'dock')
       else if(day.casts===5)enter(g,'dock')
       else{
-        if(day.pin!=null)plotCourse(g)
+        if(day.pin!=null&&!otherTrail(day))plotCourse(g)
         enter(g,'aim')
       }
       break
@@ -154,6 +178,10 @@ function selectCast(g,cmd) {
   }
   if(cmd==='book')return enter(g,'dock')
   if(cmd==='guide')return openGuide(g)
+  if(cmd==='chart'){
+    g.trip={site:day.site,tide:day.tide,sky:day.sky,index:g.target}
+    return enter(g,'chart')
+  }
   if(cmd==='unpin')day.pin=null
   if(cmd==='target')focusSchool(g,(g.target+1)%3)
   if(cmd.startsWith('school'))focusSchool(g,Number(cmd.at(-1)))
@@ -173,18 +201,30 @@ export function action(g,cmd) {
   if(!cmd)return
   if(cmd==='mute'){
     g.muted=!g.muted
+    try{localStorage.setItem('reefbend.sound',g.muted?'off':'on')}catch{}
     return
   }
   if(cmd==='pause'){
     g.paused=!g.paused
     clearControls(g)
     if(g.mode==='charge')enter(g,'aim')
+    g.help=0
     return
   }
+  if(g.paused&&cmd==='help'){g.help=1-g.help;return}
   if(g.paused)return
+  if(g.mode==='chart')return chart(g,cmd)
   if(g.mode==='guide')return browse(g,cmd)
   if(['land','lost','dock','confirm','history'].includes(g.mode))return shop(g,cmd)
   if(g.mode==='aim')return selectCast(g,cmd)
+  if(cmd==='tow'&&g.mode==='fight'&&g.day.fuel&&motorTow(g.f)){
+    g.day.fuel--
+    g.day.events.push('Emergency tow on cast '+g.day.casts)
+    g.saved=storeDay(g.day)
+    g.steer=0
+    g.sound('motor')
+    return
+  }
   if(cmd!=='go')return
   switch(g.mode){
     case 'wait':escapeHook(g,'Too early','Ignore the taps. Lift when the float dives.');break
@@ -213,6 +253,7 @@ export function release(g) {
   g.departing=shoals(day)
   if(day.trail!==null){
     day.trail=null
+    day.lastGuide=null
     day.chain=0
     day.crest=false
     focusSchool(g,g.target)
@@ -324,9 +365,11 @@ export function tick(g) {
       g.yaw=(g.yaw+axis*1.88*step)%6.283185307179586
       break
     case 'lift':
+      if(g.time>=.454&&g.time<.454+step)g.sound(g.kg>=70?'winch':'tap')
       if(g.time>=1.08){
         weigh(g.day,{fish:g.spot.fish,kg:g.kg,rides:g.f.rides,saves:g.f.saves,elapsed:g.f.elapsed})
         enter(g,'land')
+        g.yaw=0
         g.sound('land')
       }
   }

@@ -8,7 +8,7 @@ export function newDay(old, repeat=false) {
     coins:bank?.coins??0, owned:[...(bank?.owned??[0])], rod:bank?.rod??0,
     best:{...bank?.best}, history:bank?.history??0, log:[], casts:0, trail:null,
     chain:0,crest:false,goalPaid:false,events:[],archive:[...(bank?.archive??[])],
-    medals:{...bank?.medals},rides:0,pin:bank?.pin??null
+    medals:{...bank?.medals},rides:0,pin:bank?.pin??null,fuel:1,lastGuide:null
   }
   if(old&&!repeat){
     const kept=old.log.filter(c=>!c.sold&&!c.tagged)
@@ -53,6 +53,7 @@ export function weigh(day, catchOfDay) {
   if(day.rides>=2&&!day.events.includes('Wake pair')){
     day.events.push('Wake pair')
     day.coins+=36
+    day.fuel=1
   }
   if(fish.tier===4||fish.tier===5)day.medals[fish.id]=day.number
   return catchRecord
@@ -66,6 +67,7 @@ export function tagCatch(day) {
   day.trail=last.site
   day.chain=level
   day.crest=last.rides>0
+  day.lastGuide=last.id
   day.events.push('Follow '+resident(last.site,level===1?9:11).name)
   return true
 }
@@ -96,7 +98,7 @@ export function storeDay(day) {
 export function resumeDay() {
   try {
     const day=JSON.parse(localStorage.getItem(key))
-    if(day&&validDay(day))return {trail:null,archive:[],events:[],...day}
+    if(day&&validDay(day))return {trail:null,archive:[],events:[],fuel:1,lastGuide:null,...day}
   } catch {}
   return newDay()
 }
@@ -104,12 +106,19 @@ function validDay(day) {
   if(!Number.isSafeInteger(day.number)||day.number<1||!Number.isFinite(day.seed))return false
   if(!Number.isInteger(day.casts)||day.casts<0||day.casts>5)return false
   if(![day.tide,day.sky,day.chain].every(v=>[0,1,2].includes(v)))return false
-  if(!coasts[day.site]||!day.medals||!Array.isArray(day.events)||!Array.isArray(day.archive))return false
+  if(!Number.isInteger(day.site)||!coasts[day.site]||!day.medals||!Array.isArray(day.events)||!Array.isArray(day.archive))return false
+  if(day.trail!==null&&(!Number.isInteger(day.trail)||!coasts[day.trail]))return false
+  if(day.pin!=null&&(!Number.isInteger(day.pin)||!fishery[day.pin]))return false
+  if(!Number.isInteger(day.rod)||!Number.isFinite(day.rides)||!Number.isFinite(day.history))return false
+  if(!day.archive.every(d=>Number.isFinite(d.best)&&Number.isFinite(d.value)&&Array.isArray(d.kept)))return false
   if(![1,2,3].includes(day.depth)||!day.start||!day.best)return false
-  if(!Array.isArray(day.owned)||!day.owned.includes(day.rod)||!day.owned.every(n=>rods[n]))return false
+  if(!Array.isArray(day.owned)||!day.owned.includes(day.rod)||!day.owned.every(n=>Number.isInteger(n)&&rods[n]))return false
+  if(!Array.isArray(day.start.owned)||!day.start.owned.includes(day.start.rod)||!day.start.owned.every(n=>rods[n]))return false
+  if(!Number.isFinite(day.start.coins)||!day.start.best||!Array.isArray(day.start.archive))return false
   if(!Number.isFinite(day.coins)||day.coins<0||!Array.isArray(day.log))return false
   return day.log.length<=day.casts&&day.log.every(c=>{
     const species=fishery.find(f=>f.name===c.name)
     return species&&species.id===c.id&&Number.isFinite(c.kg)&&c.kg>0&&c.value===worth(species,c.kg,c.sky)
+      &&rods[c.rig]&&Number.isFinite(c.elapsed)&&coasts[c.site]&&!(c.tagged&&c.sold)
   })
 }

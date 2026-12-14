@@ -110,31 +110,39 @@ function dermis(fish,bottom,abyss){
         }
       }
       c.globalAlpha=1
-      for(let i=0;i<11500;i++){
+      for(let i=0;i<13780;i++){
         const x=rand()*w,y=rand()*h*.5
         const size=.31+(rand()**5)*(abyss?6:3)
         c.fillStyle=i%3?'#02132420':'#e1fcff28'
         c.fillRect(x,y,size*1.26,size)
       }
-      for(let j=0;j<(fish.name==='Megalodon'?37:6);j++){
-        const x=rand()*865+103,y=rand()*180
-        const reach=23+rand()*95
+      for(let j=0;j<(fish.name==='Megalodon'?27:6);j++){
+        const x=rand()*865+24,y=rand()*180
+        const reach=13+rand()*83
         const dx=(rand()-.61)*93
         for(let k=0;k<3;k++){
           c.beginPath()
           c.moveTo(x+k*4,y)
           c.bezierCurveTo(x+dx*.75+7,y+reach*.35,x+dx*.75+k*6,y+reach*.71,x+dx+k*8,y+reach)
-          c.lineWidth=k?1.3:2.62
-          c.strokeStyle=k?'#ffd2a77c':'#211722bc'
+          c.lineWidth=k?1.2:2.62
+          c.strokeStyle=k?'#ffd2a76e':'#21172273'
           c.stroke()
         }
       }
-      if(fish.trait==='scars'){
+      if(fish.trait==='scars'||fish.trait==='countershade'){
+        for(let i=0;i<135;i++){
+          const x=rand()*816,y=121+rand()*138
+          c.beginPath()
+          c.moveTo(x,y);c.bezierCurveTo(x+2,y-17,x+14,y-26,x+24,y-31)
+          c.lineWidth=rand()*1.7
+          c.strokeStyle=rand()<.57?'#29242257':'#dbdbc02e'
+          c.stroke()
+        }
         for(let j=0;j<4;j++){
-          const x=112+j*18
-          c.beginPath();c.moveTo(x+32,85+j*4);c.lineTo(x-31,168);c.lineTo(x-54,239)
-          c.lineWidth=j%2?3:5;c.strokeStyle='#321d22c9';c.stroke()
-          c.lineWidth=1.64;c.strokeStyle='#f5c39cde';c.stroke()
+          const x=221+j*16
+          c.beginPath();c.moveTo(x+42,73+j*8);c.bezierCurveTo(x+11,151,x+3,140,x-6,179);c.lineTo(x-51,221-j*7)
+          c.lineWidth=j%2?3:5;c.strokeStyle='#24141fce';c.stroke()
+          c.lineWidth=1.72;c.strokeStyle='#e1b394f5';c.stroke()
         }
       }
       for(let i=0;i<31;i++){
@@ -146,29 +154,56 @@ function dermis(fish,bottom,abyss){
   })
 }
 
-function fang(parent,at,height,width,skew,s,inner){
-  const [x,y,z]=at
-  // A curved enamel crown on a broader dark root, the tip pointing into the throat.
-  const geo=surface(7,6,(u,f)=>{
-    const b=width*(1-f**1.4)
-    return [x+b*cos(tau*u)+skew*f*f,y+height*f,z-b*sin(tau*u)*.53-s*f*abs(height)*.15]
-  })
-  mesh(parent,geo,inner?0xb3a388:0xffedc6)
+function enamel(parent,teeth){
+  const positions=[],colors=[],indices=[]
+  for(const {at,height,width,skew,s,row,turn,ridge,chipped} of teeth){
+    const [x,y,z]=at
+    const base=positions.length/3
+    const root=new T.Color(row?0x9d7661:0xa5725b)
+    const tip=new T.Color(row?0xcdbc9f:0xfff3d1)
+    const ct=cos(turn),st=sin(turn)
+    for(let j=0;j<=9;j++)for(let i=0;i<=10;i++){
+      const f=j/9
+      const a=tau*i/10
+      const b=width*(1-f**1.16)*(1+.039*(j%2))
+      const u=b*cos(a),w=b*sin(a)*.512
+      const d=f*(chipped?.77:1)
+      positions.push(
+        x+u*ct+w*st+skew*d*d,
+        y+height*d-.0011*cos(a),
+        z+s*(u*st-w*ct)-s*abs(height)*.16*d*d)
+      const colour=root.clone().lerp(tip,smooth(3.46*f+.091))
+      colour.multiplyScalar(ridge*(.7+.376*f+.117*cos(3*a)))
+      colors.push(...colour.toArray())
+      const k=base+11*j+i
+      if(i<10&&j<9)indices.push(k,k+1,k+11,k+1,k+12,k+11)
+    }
+  }
+  if(!positions.length)return
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
+  const wet=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:71,specular:0x878881,emissive:0x473627})
+  mesh(parent,geo,wet)
 }
 function organ(root,at,size,s,glow){
   const eye=group(root,...at)
   eye.rotation.y=s===1?-.44:PI+.44
+  eye.rotateX(-.41)
   const r=size
-  ball(eye,0x0a1119,0,0,0,r*1.44,r*1.1,r*.416)
-  ball(eye,0x6a736c,0,0,.18*r,r*1.06,r*1.04,r*.48)
-  ball(eye,0x060910,0,0,.35*r,r,r,r*.57)
-  ball(eye,glow?0xff7526:0x59412e,-.08*r,0,.56*r,.738*r,.733*r,r*.5)
-  ball(eye,0x000006,-.128*r,0,.72*r,r*.572,r*.638,r*.44)
-  ball(eye,new T.MeshBasicMaterial({color:0xe1faff}),-.391*r,.324*r,1.08*r,r*.13,r*.114,r*.09)
-  curve(eye,0x273342,[[-1.5*r,-.16*r,0],[-.9*r,.581*r,.692*r],[.199*r,.83*r,.581*r],[1.68*r,.94*r,0]],r*.236)
+  ball(eye,0x24313b,0,0,0,r*1.69,r*1.13,r*.441)
+  ball(eye,0x465556,0,0,.18*r,r*1.16,r*1.07,r*.383)
+  ball(eye,0x060910,0,0,.24*r,r,r,r*.478)
+  ball(eye,glow?0xff7a12:0x765033,-.08*r,0,.36*r,.734*r,.716*r,r*.493)
+  ball(eye,0x000006,-.128*r,0,.52*r,r*.583,r*.632,r*.403)
+  ball(eye,new T.MeshBasicMaterial({color:0xf7ffff}),-.391*r,.324*r,.831*r,r*.182,r*.086,r*.09)
+  curve(eye,0x344755,[[-1.51*r,-.16*r,0],[-.9*r,.484*r,.523*r],[.199*r,.83*r,.541*r],[1.94*r,.94*r,-.3*r]],r*.239)
+  curve(eye,0x77858b,[[-1.39*r,-.26*r,0],[-.6*r,-.871*r,.275*r],[.441*r,-.907*r,.357*r],[1.27*r,-.46*r,0]],.104*r)
   if(glow){
-    const ring=new T.MeshBasicMaterial({color:0xff5d15})
-    const circle=mesh(eye,new T.TorusGeometry(r*.652,r*.126,8,32),ring,-.07*r,0,.939*r)
+    const ring=new T.MeshBasicMaterial({color:0xff8624})
+    const circle=mesh(eye,new T.TorusGeometry(r*.626,r*.078,8,32),ring,-.07*r,0,.69*r)
     circle.castShadow=false
   }
 }
@@ -180,32 +215,28 @@ function arches(fish,table,hinge,abyss,slim){
   const armour=fish.form==='armour'
   const baleen=fish.form==='baleen'||fish.form==='kun'
   const size=abyss?1.58:slim?.51:big?1.13:fish.form==='frill'?.6:1
-  const rostrum=abyss?.007:slim?.012:armour?.023:big?.056:fish.trait==='blunt'?.017:fish.trait==='mako'?.114:.071
+  const rostrum=abyss?.007:slim?.012:armour?.023:big?.051:fish.trait==='blunt'?.017:fish.trait==='mako'?.114:.071
   function point(x,lower,angle){
     const [top,base,w,seam]=section(table,x)
     const q=smooth(1-x/hinge)
-    const gap=abs(base-seam)*(abyss?.82:slim?.646:.81)
+    const gap=abs(base-seam)*(abyss?.77:slim?.646:.797)
     const line=lower?seam-q*gap:seam
-    const z=w*sin(angle)*(1+(lower?-.044:.041)*q)
+    const z=w*sin(angle)*(1+(lower?-.041:.041)*q)*sqrt(sat(x/.008))
     const h=cos(angle)
     const f=1-smooth(x/(hinge*.85))
-    const j=lower?(slim?-.035:abyss?-.032:.014)*q:-rostrum*f*h
+    const j=lower?(slim?-.035:abyss?-.032:.014)*q-.003*h:-rostrum*f*(1.63*h-.63*h*h)
     const warts=(abyss?.0037:.00072)*sin(117*x+3*angle)*sin(27*angle+18*x)
     const bump=(.000098*sin(x*131+22*angle)+.0003*sin(12*angle+39*x))*smooth(x/.1)*smooth((.82-x)/.086)
-    return [x+j,line+((lower?base:top)-line)*h+warts,z+bump]
+    const sculpt=big?.0019*sin(141*x+7*angle)*smooth(1-x/.31)*smooth(x/.051):0
+    return [x+j,line+((lower?base:top)-line)*h+warts+sculpt*h,z+bump]
   }
   function lip(x,bottom,s){return point(x,bottom,s*PI/2)}
   for(const lower of [false,true]){
     const parent=lower?jaw:skull
-    const skin=surface(123,52,(u,t)=>point(back*u,lower,PI*(t-.5)))
+    const skin=surface(152,62,(u,t)=>point(back*u**1.37,lower,PI*(t-.5)))
+    const uv=skin.attributes.uv
+    for(let j=0;j<uv.count;j++)uv.setX(j,uv.getX(j)**1.37)
     mesh(parent,skin,wetSkin(0xffffff,lower?.26:.43,dermis(fish,lower,abyss)))
-    const cap=surface(16,7,(u,t)=>{
-      const [x,y,z]=point(0,lower,PI*.5*u)
-      return [x-.004*sin(t*PI),y,z*(2*t-1)]
-    })
-    mesh(parent,cap,lower?fish.paint[2]:fish.paint[1])
-    const front=lip(0,lower,1)
-    curve(parent,0x713628,[[front[0],front[1],-front[2]],[front[0]-.003,front[1],0],front],.009*size,10,8)
     const throat=surface(34,29,(u,t)=>{
       const x=u*hinge
       const [a,y,z]=lip(x,lower,1)
@@ -220,27 +251,39 @@ function arches(fish,table,hinge,abyss,slim){
         curve(parent,0x8a4940,[[x,-.104*size,-w],[x-.024,-.088*size,0],[x,-.104*size,w]],.0039*size)
       }
     }
+    const teeth=[]
+    const gums=Array.from({length:101},(_,i)=>{
+      const u=abs(50-i)/50
+      return lip(hinge*u**1.47,lower,i<50?-1:1)
+    })
+    curve(parent,0x6e352f,gums,.0071*size,98,9)
+    curve(parent,lower?0xc2b9a6:0x87796b,gums.map(([x,y,z])=>[x,y+size*(lower?-.0071:.0071),z*1.032]),.0041*size,99,7)
     for(const s of [-1,1]){
-      const gums=Array.from({length:37},(_,i)=>lip(hinge*i/36,lower,s))
-      curve(parent,0x73372e,gums,.0085*size,36,8)
-      curve(parent,lower?0xcbbda2:0xb2927a,gums.map(([x,y,z])=>[x,y+size*(lower?-.007:.007),z+s*.005*size]),.0055*size,36,6)
       const count=armour?4:baleen?37:abyss?22:slim?17:big?12:14
       for(let row=0;row<(baleen||armour?1:2);row++)for(let j=0;j<count;j++){
-        const f=(j+.415+.35*row+.04*random())/count
-        const x=hinge*(.27*f+.68*f**1.61)
+        const f=(j+.445+.35*row+.081*random())/count
+        const x=hinge*(.142*f+.82*f**1.669)
         const at=lip(x,lower,s)
         at[1]+=(lower?1:-1)*.004*size
         at[2]-=s*(row?.021:.001)*size
-        const length=(armour?.082:baleen?.106:abyss?.075+random()*.078:slim?.015+random()*.018:big?.046:fish.form==='frill'?.018:.031)
-        const height=length*(1-.71*f**1.7)*(.77+.33*random())*(row?.7:1)
+        const length=(armour?.082:baleen?.106:abyss?.041+random()*.078:slim?.015+random()*.018:big?.043:fish.form==='frill'?.018:.031)
+        const height=length*(1-.79*f**1.7)*(.79+.36*random())*(row?.74:1)
         if(baleen){
           if(!lower)beam(parent,0xbfb586,at,[at[0]+.008,at[1]-height*1.148,at[2]*.9],.004,.0024,5)
-        }else fang(parent,at,height*(lower?1:-1),armour?.034:abyss?.005:slim?.0032:big?.0101:.0072,.011*(.21+random()),s,row)
+        }else{
+          const width=(armour?.034:abyss?.005:slim?.0032:big?.0112:.0072)*(.79+.34*random())
+          teeth.push({at,height:height*(lower?1:-1),width,skew:.011*(.21+random()),
+            turn:.1+1.31*(1-f)**3,ridge:.79+random()*.37,chipped:random()>.913,s,row})
+          if(!row&&!armour){
+            const socket=lip(x,lower,s)
+            orb(parent,random()>.44?0x713632:0x6f342e,...socket,width,.0084*size,width*.731)
+          }
+        }
       }
       if(!lower){
-        const [a,y,z]=point(abyss?.137:slim?.131:.098,false,s*(abyss?.918:1.096))
-        if(fish.form!=='hammer')organ(parent,[a,y,z*(armour?1.16:.995)],armour?.021:abyss?.031:slim?.013:big?.0123:.0134,s,abyss||fish.tier===5)
-        const nostril=point(.029,false,s*1.21)
+        const [a,y,z]=point(abyss?.137:slim?.131:big?.086:.098,false,s*(abyss?.918:big?1.271:1.096))
+        if(fish.form!=='hammer')organ(parent,[a,y,z*(armour?1.16:abyss?1:.967)],armour?.021:abyss?.029:slim?.013:big?.0111:.0123,s,abyss||fish.tier===5)
+        const nostril=point(.026,false,s*1.29)
         ball(parent,0x050f19,...nostril,.011,.0036,.004).rotation.y=-.51*s
         const mouth=surface(18,8,(u,t)=>{
           const x=hinge*(.644+u*.367)
@@ -248,23 +291,54 @@ function arches(fish,table,hinge,abyss,slim){
           return [mix(x1,x2,t),mix(y1,y2,t),mix(z1,z2,t)-s*.017*sin(PI*t)+s*.0011*cos(24*u)]
         })
         mesh(parent,mouth,0x5b1a22)
+        if(big||fish.trait==='blind'){
+          const scar=(u,w,j)=>{
+            const x=.104+.0183*j+.053*(1-u)+sin(33*u+.827*j)*.000621
+            const b=point(x,false,s*(.514+u*(1.023-j*.113)))
+            const r=(.0037+.0013*cos(17*u+8*j))*sin(PI*u)
+            return [b[0]+(w-.5)*r,b[1]+.0014,b[2]+s*.0018]
+          }
+          for(let j=0;j<3;j++){
+            mesh(parent,surface(28,6,(u,t)=>scar(u,t,j)),0x978c80)
+            curve(parent,0x554649,Array.from({length:27},(_,i)=>scar(i/26,0,j)),.00037,27,4)
+          }
+        }
         const clefts=slim||armour?1:abyss?3:fish.form==='frill'?6:5
         for(let n=0;n<clefts;n++){
           const slit=surface(5,22,(f,u)=>{
-            const x=hinge+.032+n*.017-.032*sin(PI*u)+.007*u+(f-.5)*.0065*sin(PI*u)
+            const x=hinge+.038+n*.018-.028*sin(PI*u)+.007*u+(f-.5)*.0054*sin(PI*u)
             const [a,b,c]=point(x,u>.5,s*(PI/2-(.73-n*.046)*abs(2*u-1)))
             return [a,b,c*1.01+s*.002*sin(PI*f)]
           })
           mesh(skull,slit,0x230e0e)
           const flesh=Array.from({length:18},(_,i)=>{
             const u=i/17
-            const [x,y,z]=point(hinge+.038+n*.017-.032*sin(PI*u)+.007*u,u>.5,s*(PI/2-(.73-n*.046)*abs(2*u-1)))
+            const [x,y,z]=point(hinge+.043+n*.018-.028*sin(PI*u)+.007*u,u>.5,s*(PI/2-(.73-n*.046)*abs(2*u-1)))
             return [x,y,z*1.01]
           })
           curve(skull,fish.form==='frill'?0x783229:fish.paint[1],flesh,fish.form==='frill'?.006:.0019,20,5)
         }
       }
     }
+    enamel(parent,teeth)
+  }
+  if(!baleen&&!slim){
+    const lining=new T.MeshPhongMaterial({color:0x351c26,shininess:27,specular:0x272421,
+      emissive:0x240e16,vertexColors:true,side:T.DoubleSide})
+    const gate=surface(61,34,(u,t)=>{
+      const x=hinge*(.63+.26*sin(PI*u)*sin(t*PI))
+      const [,y,z]=lip(hinge*.612,false,1)
+      const low=lip(hinge*.477,true,1)[1]
+      return [x-.008*sin(t*PI*7)*sin(PI*u),mix(y+.015,low-.009,t),.72*z*(2*u-1)]
+    })
+    const col=[]
+    for(let j=0;j<gate.attributes.uv.count;j++){
+      const a=gate.attributes.uv.getX(j),b=gate.attributes.uv.getY(j)
+      const darkness=.15+.91*(1-sin(a*PI)*sin(b*PI))
+      col.push(darkness,.85*darkness,.76*darkness)
+    }
+    gate.setAttribute('color',new T.Float32BufferAttribute(col,3))
+    mesh(skull,gate,lining)
   }
   bake(skull);bake(jaw)
   return {skull,jaw,point}

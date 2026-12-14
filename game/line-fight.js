@@ -4,13 +4,30 @@ export function hookFish(fish, rig, lane, distance, wall, seed, tide=null) {
     fish, rig, lane, distance, wall, seed, end: '', phase: 'load', time: 0,
     run: 0, side: lane < 0 ? -1 : 1, tension: 48, slack: 0, scrape: 0,
     peak: 48, elapsed: 0, pull: 0, saves: 0, fray: 0,
-    tide, rides:0, glide:0, startWall:wall, grazed:false
+    tide, rides:0, glide:0, startWall:wall, grazed:false, motor:0, motorSide:0
   }
 }
 
 export const step = 1 / 120
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 export const gap = f => f.wall - f.side * f.lane
+export const towCost=3
+export const canTow=f=>!f.end&&f.rig.spool-f.distance>towCost+.05
+// A finite fuel reserve makes this a decision across casts. Move the boat
+// towards the fish, give up line, and forfeit the current wake.
+export function motorTow(f){
+  if(!canTow(f))return false
+  f.motorSide=Math.sign(f.lane)||f.side
+  f.distance+=towCost
+  f.lane-=Math.min(Math.abs(f.lane),3.28)*f.motorSide
+  f.tension=clamp(f.tension*.51,24,48)
+  if(f.scrape)f.saves++
+  f.slack=f.scrape=f.pull=0
+  f.grazed=true
+  f.motor=1.34
+  f.fray=f.glide=0
+  return true
+}
 export const wakeBand=f=>{
   if(!f.tide)return null
   const start=f.tide.offset+(f.run%2)*.32
@@ -108,6 +125,7 @@ export function fightTick(f, reel, steer) {
   }
   f.fray = Math.max(0, f.fray - d)
   f.glide = Math.max(0,f.glide-d)
+  f.motor = Math.max(0,f.motor-d)
   if (f.end) return
   if (f.tension >= 100) f.end = 'Line snapped'
   else if (f.slack >= (f.rig.hookTime??1.05)) f.end = 'Slack hook'

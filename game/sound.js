@@ -162,6 +162,17 @@ export function cue(type,rig,g){
       rush(235,2407,.638,.241)
       for(let i=0;i<4;i++)note(330*1.19**i,332*1.19**i,.614,'sine',.114,.071*i)
       break
+    case 'motor':
+      rush(104,342,1.26,.74,0,1.807)
+      rush(1035,136,1.47,.283,.189,1.37)
+      note(68,141,.98,'sawtooth',.063,.029,.192)
+      note(94,34,1.53,'triangle',.189,.11,.21)
+      break
+    case 'winch':
+      note(197,54,.56,'triangle',.139,.027)
+      for(let j=0;j<5;j++)rush(1172,322,.097,.238,.067*j,2.8)
+      drop(.813)
+      break
     default:
       for(const [i,f] of (type==='land'?[294,440,554,660,881]:type==='save'?[587,880,1174]:[660,880]).entries()){
         note(f,f*.999,1.014,'sine',.085,i*.093)

@@ -185,7 +185,7 @@ function discharge(root,seed){
       prev=next
     }
   }
-  fork(v(-4,24,0),v(2,0,0),.134,2)
+  fork(v(-4,24,0),v(2,0,0),.199,2)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   const crack=mesh(root,geo,new T.MeshBasicMaterial({color:0xe1f5ff,side:T.DoubleSide,transparent:true,depthWrite:false,fog:false}))
@@ -245,7 +245,7 @@ export function squall(scene){
     const which=Math.floor(period)%3
     const age=(period%1)*9.6
     const surge=Math.max(strike,.86*sat(1-age/.92))
-    const light=surge**1.56
+    const light=surge**1.36
     flash.intensity=light*3.57
     bolt.position.set([-6.4,-4.8,-8.1][which],0,-51)
     forks.forEach((o,i)=>{

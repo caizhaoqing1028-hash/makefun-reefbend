@@ -6,7 +6,7 @@ Give line to save it, but turn the fish before it spends that line on the reef.
 
 An adult angler in foul-weather gear braces on a pitching foredeck. A low camera follows the running fish, while a higher camera reveals moving shoals and a submerged one follows the float. The pole and trace share a world-space joint. Both the moving jaw and the lure use the same hook point.
 
-The decisive mistake in the first design was treating distance from a reef as purely good. A skilled angler should deliberately bring the fish close. Finish a burst in the narrow current beside a reef with line under control and the wake brings the fish two metres closer. Miss to the outside and the line starts scraping. Miss to the inside and the fish escapes the current. The three forecasts show the consequences of keeping each input through the burst.
+The decisive mistake in the first design was treating distance from a reef as purely good. A skilled angler should deliberately bring the fish close. Finish a burst in the narrow current beside a reef with line under control and the wake brings the fish two metres closer. Miss to the outside and the line starts scraping. Miss to the inside and the fish escapes the current. The three forecasts show the consequences of keeping each input through the burst. An emergency tow spends the boat's fuel, forfeits the wake and costs three metres of line. Landing two wake rides earns one refill, so an early mistake can be repaired before the final cast.
 
 Five casts make an expedition. Money from a sale buys tackle that changes the next cast. Tagging and releasing a fish opens one shot at that coast's prehistoric hunter. Release the hunter on a second tag to draw out something older. Lose the trail and the food chain resets. The crew logs both caught value and spendable proceeds, so freeing a large fish has a visible cost.
 
@@ -29,7 +29,11 @@ Play the first. Look for opposite answers on one run. In open water pay out, the
 1. The skipper fights a prehistoric predator in a squall. A dark bowed tip and bright trace lead into the open jaws of the fish. A live forecast compares the choices, with prior landings and value above the water.
 2. Another coast, a different tide. Birds and wakes show what has moved. A dotted ballistic path shows where the selected rig lands.
 3. Down at the hook. A cautious different species tests the bait below the surface. Watch the float for commitment.
-4. Weigh-in. A day's best fish on a measured board beside a ledger and a real tackle purchase.
+4. Weigh-in. Inspect the day's most valuable fish on a rotating scale, with the sale ledger and the upgrades the crew can afford.
+
+## On-water checks
+
+In a fixed-step pink salmon trial, the same first rush started with 12 m out, 48% tension and a cork rig. At 5.99 m clearance, paying out and winding in the lull reached the net in 10.51 s. At 1.32 m the same inputs snagged at 2.50 s. Starting a side pull during the windup took peak tension to 63.6% on that rush and reached the net at 10.15 s. Waiting until the line scraped still allowed one recovery, with a 13.66 s finish. These are input replays, not player completion rates.
 
 ## Systems
 

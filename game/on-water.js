@@ -1,6 +1,5 @@
-import { makeOcean } from './ocean-stage.js'
 import { charge } from './angler.js'
-import { clamp } from './line-fight.js'
+import { clamp, canTow, towCost } from './line-fight.js'
 import { drawReadout } from './run-forecast.js'
 import { coasts, tides, rods, weather, inspectCast, shoalRadius, flowAt, fishery } from './tidewater.js'
 import { total } from './catch-log.js'
@@ -19,10 +18,11 @@ export function button(c,g,key,x,y,w,h,text,color=milk,size=19){
 }
 function masthead(c,g){
   const day=g.day
+  const fight=g.mode==='fight'
   const play=g.mode==='fight'||g.mode==='wait'||g.mode==='strike'
   const current=play||g.mode==='flight'||g.mode==='net'||g.mode==='lift'
   const cast=current?day.casts:day.casts+1
-  shade(c,0,158,ink,'e4')
+  shade(c,0,current?158:110,ink,'e4')
   c.save()
   shadow(c)
   compass(c,48,43,.914)
@@ -33,14 +33,30 @@ function masthead(c,g){
     label(c,tides[day.tide]+'   /   '+weather[day.sky],29,146,17,'#dbe8ee','left',610)
     label(c,rods[day.rod].name+'   ·   '+day.depth+' m',29,170,16,mint,'left',630)
   }
-  const x=945
+  const ledger=fight&&day.log.length>1
+  const x=ledger?919:945
   const latest=day.log.at(-1)
+  if(ledger){
+    c.save()
+    c.shadowBlur=0
+    c.fillStyle=gradient(c,902,0,1276,0,'#020a1300','#01091389','#020914a0')
+    c.fillRect(900,0,380,96+Math.min(3,day.log.length)*27)
+    c.restore()
+  }
   caps(c,'Day log',x,29,14,gold)
   caps(c,'Catch value',1250,29,14,gold,'right')
   label(c,day.log.length+' landed',x,61,26)
   serif(c,'$'+total(day),1250,62,34,milk,'right',146)
-  rule(c,x,85,305,gold)
-  if(latest){
+  rule(c,x,85,1250-x,gold)
+  if(ledger){
+    day.log.slice(-3).forEach((entry,j)=>{
+      const y=105+j*26
+      label(c,entry.name,x,y,16,milk,'left',730,143)
+      label(c,kgText(entry.kg),1148,y,16,milk,'right',640,83)
+      label(c,'$'+entry.value,1210,y,16,gold,'right',750,59)
+      caps(c,entry.tagged?'Tag':entry.sold?'Sold':'Kept',1252,y,11,entry.tagged?mint:milk,'right',36,.26)
+    })
+  }else if(latest){
     label(c,latest.name,x,104,17,milk,'left',700,188)
     label(c,kgText(latest.kg),1250,104,17,mint,'right')
   }else{
@@ -48,11 +64,24 @@ function masthead(c,g){
     label(c,'$'+day.coins+' bank',1250,104,16,gold,'right')
   }
   c.restore()
-  const by=play?207:122
+  const by=play?189:122
   const bx=play?28:1051
   button(c,g,'mute',bx,by,96,31,g.muted?'Muted  M':'Sound  M',milk,14)
   button(c,g,'pause',bx+103,by,96,31,'Pause  P',milk,14)
+  if(g.mode==='aim')button(c,g,'chart',28,108,181,39,'C   Sea chart   ›',mint,17)
+  if(fight){
+    const ready=day.fuel&&canTow(g.f)
+    if(ready){
+      const urgent=g.f.tension>78||g.f.scrape
+      button(c,g,'tow',bx,230,199,34,'E   Tow once   +'+towCost+' m out',urgent?gold:mint,15)
+    }else{
+      c.save();shadow(c)
+      label(c,day.fuel?'Tow needs 3 m spare':'Tow spent',bx+5,247,16,mutedText)
+      c.restore()
+    }
+  }
 }
+const mutedText='#b9d3df'
 function switchCell(c,g,code,key,word,value,x,w){
   const hover=g.mx>=x&&g.mx<=x+w&&g.my>613&&g.my<694
   if(hover)panel(c,x,613,w,81,'#193545e3','#fbe8b5',4)
@@ -74,17 +103,43 @@ function schoolLabel(c,g,s,ready){
   c.globalAlpha=1
   oval(c,x,y,rx,ry,'#2ccfc619','#030f1d80',4)
   oval(c,x,y,rx,ry,null,col,ready?2.5:1.22)
-  const w=225
-  const by=y-111
-  panel(c,x-w/2,by,w,57,'#04131ee0',ready?mint:s.giant?gold:'#b6d8da62',6)
-  label(c,s.fish.name,x,by+17,19,col,'center',710,w-14)
-  label(c,s.metres.toFixed(1)+' m out   /   '+s.depth+' m deep',x,by+41,16,milk,'center',650)
-  line(c,x,by+57,x,y-ry,col,1.26)
+  const w=228
+  const by=y-106
+  panel(c,x-w/2,by,w,62,'#04131eed',ready?mint:s.giant?gold:'#b6d8da62',6)
+  label(c,s.fish.name,x,by+18,20,col,'center',740,w-14)
+  label(c,s.metres.toFixed(1)+' m out   /   '+s.depth+' m deep',x,by+45,17,milk,'center',640)
+  line(c,x,by+62,x,y-ry,col,1.26)
   jewel(c,x,y-ry,3.4,col)
-  if(s.giant){
-    caps(c,s.fish.kind,x,by-14,15,gold,'center',202)
+  if(s.giant||s.fish.tier===6){
+    c.save();shadow(c)
+    caps(c,s.fish.kind,x,by-14,15,gold,'center',202);c.restore()
   }
-  g.buttons.push({key:'school'+s.index,x:x-w/2,y:by,w,h:57})
+  g.buttons.push({key:'school'+s.index,x:x-w/2,y:by,w,h:62})
+}
+function driftArrow(c,x,y,d,tone){
+  const side=Math.sign(d)
+  if(Math.abs(d)<7)return
+  const stop=x+d
+  for(const [col,w] of [[ink,5.8],[tone,2.5]])line(c,x,y,stop-side*5,y,col,w)
+  poly(c,[[stop,y],[stop-side*11,y-6],[stop-side*11,y+6]],tone,ink,1.25)
+}
+function aimRibbon(c,g,shot,color,good){
+  const charging=g.mode==='charge'
+  c.save()
+  c.beginPath()
+  for(const dot of shot.arc)c.lineTo(...dot)
+  c.lineWidth=3.2;c.strokeStyle='#030d18bc';c.stroke()
+  c.lineWidth=1.612;c.strokeStyle=color+'d4';c.stroke()
+  c.setLineDash([3.8,14.4])
+  c.lineDashOffset=-g.clock*39
+  c.lineWidth=7.81;c.strokeStyle='#081522cb';c.stroke()
+  c.lineWidth=5.226;c.strokeStyle=good?gold:color;c.stroke()
+  c.restore()
+  if(charging){
+    const u=Math.floor(60*charge(g))
+    const [x,y]=shot.arc[u]
+    oval(c,x,y,6.13,6.13,milk,ink,2)
+  }
 }
 function castView(c,g,shot){
   const day=g.day
@@ -96,38 +151,55 @@ function castView(c,g,shot){
   const color=charging&&value<1?milk:good?gold:'#ffb074'
   const [px,py]=shot.end
   const ex=px+cast.drift
+  polishPole(c,g,shot)
   if(aim){
-    for(let i=0;i<shot.arc.length;i+=1){
-      const [x,y]=shot.arc[i]
-      const r=i%3===0?3:2.2
-      oval(c,x,y,r,r,color,ink,1)
+    aimRibbon(c,g,shot,color,good)
+    oval(c,...shot.lure,2.61,3.63,gold,ink,1.07)
+    if(shot.beacon){
+      const [x,y]=shot.beacon
+      const [u,v]=shot.guided
+      c.save()
+      const phase=(g.clock*1.37)%1
+      c.setLineDash([1.4,8])
+      c.lineDashOffset=-41*g.clock
+      line(c,x,y,u,v,mint,2.3)
+      c.setLineDash([])
+      c.globalAlpha=.83*(1-phase)
+      oval(c,x,y,9+phase*39,3+phase*15,null,gold,2.33)
+      c.restore()
     }
     for(const s of shot.schools)schoolLabel(c,g,s,forecast.spot?.fish===s.fish)
     oval(c,px,py,15,7,'#0000002c',gold,2)
-    if(Math.abs(cast.drift)>4){
-      line(c,px,py,ex,py,ink,5)
-      line(c,px,py,ex,py,mint,2)
-    }
+    driftArrow(c,px,py,cast.drift,mint)
     jewel(c,ex,py,7,ink);jewel(c,ex,py,5,mint)
     if(charging){
-      arc(c,px,py,31,0,PI*2,ink,7)
-      arc(c,px,py,31,-PI/2,PI*(value*2-.5),value>=1?gold:mint,4)
+      arc(c,px,py,31,0,PI*2,ink,8.3)
+      arc(c,px,py,31,-PI/2,PI*(value*2-.5),value>=1?gold:mint,5.2)
     }
+  }else if(shot.live){
+    strand(c,shot.live,52)
+    oval(c,...shot.lure,3.8,5.1,gold,ink,1.3)
   }
   c.save()
   shadow(c)
   const drift=flowAt(day)
   const wind=drift>0?'→':'←'
   const target=forecast.spot?.fish
-  if(day.pin!=null){
+  if(day.pin!=null&&(day.trail===null||day.trail===fishery[day.pin].site)){
     const mark=fishery[day.pin]
     const now=shot.schools.some(s=>s.fish===mark)
     caps(c,'Hunt   /   '+mark.name,365,34,17,gold,'left',370)
-    label(c,now?'Target in these waters':day.chain===1?'Tag the prehistoric hunter':'Tag a catch here to follow it',365,63,17,milk,'left',620,370)
+    const link=mark.tier===3?'Tag a catch to uncover it':day.chain===1?'Tag the prehistoric hunter':'Tag a catch, then a prehistoric fish'
+    const text=now?'Target in these waters':mark.site!==day.site?'Return to '+coasts[mark.site].name:
+      mark.slot<9||mark.slot===13?'G   Check tide and weather':link
+    label(c,text,365,63,17,milk,'left',620,370)
     button(c,g,'unpin',750,27,108,37,'X   Unpin',milk,15)
   }else if(day.trail!==null){
-    caps(c,'Tag trail  /  '+(day.chain===1?'Prehistoric':'Abyss'),365,38,17,mint)
-    label(c,'One cast before the trail goes cold',365,69,17,milk,'left',600)
+    const mark=fishery[day.lastGuide]
+    const active=day.trail===day.site
+    caps(c,active?'Tag trail  /  '+(day.chain===1?'Prehistoric':'Abyss'):'Return to '+coasts[day.trail].name,
+      365,38,17,active?mint:red,'left',514)
+    label(c,active?'Follow '+(mark?.name??'the beacon')+'    ·    1 cast':'Casting here will spend the live tag',365,69,17,milk,'left',600)
   }else{
     caps(c,'Current   '+wind+'   '+Math.abs(drift).toFixed(2)+' m/s',368,38,16,mint)
     label(c,day.sky===2?'Storm   +35% catch value':'Tab   Cycle feeding rings',368,70,17,milk,'left',625)
@@ -135,12 +207,19 @@ function castView(c,g,shot){
   shade(c,498,222,ink,'ff',true)
   const advice=target?'Bait on target':forecast.tip
   const call=!aim?'Line out':charging?value>=1?'Release to cast':'Hold for power':good?'Hold click or Space to cast':advice
-  const hint=!aim?'Watch the drop':charging?Math.round(100*value)+'%   /   '+cast.metres.toFixed(1)+' m':good?
+  const hint=!aim?'Watch the drop':charging?(target?target.name+'   ·   '+target.cue:'Aim for a feeding ring'):good?
     (day.casts===0?'Aim with mouse or arrows   ·   Release at full power':'Tab   Next school   /   Match depth with 4'):forecast.detail
   serif(c,call,32,552,30,good?milk:gold,'left',680)
-  label(c,hint,33,584,17,milk,'left',620,752)
+  label(c,hint,33,584,18,milk,'left',630,658)
   label(c,cast.metres.toFixed(1)+' m',940,557,29,gold,'right')
-  label(c,rods[day.rod].range+' m max   /   '+cast.seconds.toFixed(1)+' s sink',940,586,16,mint,'right',630)
+  label(c,rods[day.rod].range+' m max   /   '+cast.seconds.toFixed(1)+' s sink',940,586,17,mint,'right',630)
+  if(charging){
+    caps(c,'Cast power',997,551,14,gold)
+    label(c,Math.round(100*value)+'%',1247,551,24,value>=1?gold:milk,'right')
+    line(c,998,584,1246,584,'#3a515e',9)
+    line(c,998,584,998+248*value,584,value>=1?gold:mint,7.5)
+    for(let j=1;j<10;j++)line(c,998+24.8*j,580,998+24.8*j,588,'#081b21c7',1.5)
+  }
   c.restore()
   if(!aim)return
   rule(c,32,609,1216,'#90bfca')
@@ -152,14 +231,32 @@ function castView(c,g,shot){
   if(!charging){
     button(c,g,'book',995,626,253,58,'B   Log & tackle    $'+day.coins,gold,19)
     button(c,g,'guide',995,550,253,46,'G   Atlas    '+Object.keys(day.best).length+' / 108',milk,18)
+  }else{
+    const data=forecast.spot
+    caps(c,data?'Feeding at':'Check cast',1001,633,14,data?mint:red)
+    const result=data?data.depth+' m   ·   '+data.fish.taps+(data.fish.taps===1?' tap':' taps'):forecast.tip
+    label(c,result,1001,666,21,milk,'left',690,231)
   }
 }
 export function strand(c,pts,tension){
-  for(const [width,color] of [[4,'#040c13c7'],[2.13,tension>78?'#ff815b':'#fff3ba']]){
+  for(const [width,color] of [[5.04,'#040c13da'],[2.57,tension>78?'#ff815b':'#fff3ba']]){
     c.beginPath()
     for(const pt of pts)c.lineTo(...pt)
     c.lineWidth=width;c.strokeStyle=color;c.stroke()
   }
+}
+function polishPole(c,g,shot){
+  c.save()
+  c.beginPath()
+  shot.pole.forEach(pt=>c.lineTo(...pt))
+  c.strokeStyle='#07111984';c.lineWidth=3.5;c.stroke()
+  c.strokeStyle='#8ca8b6b3';c.lineWidth=1.18;c.stroke()
+  for(let i=0;i<8;i++){
+    const u=Math.round(28*(1-(1-i/7)**1.385))
+    const [x,y]=shot.pole[u]
+    oval(c,x,y,1.6,1.65,i===7?milk:gold,ink,1.12)
+  }
+  c.restore()
 }
 function readBite(c,g,shot){
   const lift=g.mode==='strike'
@@ -188,26 +285,40 @@ function readBite(c,g,shot){
   }
   c.restore()
 }
-let ocean
-export function oceanFrame(g,display){
-  ocean??=makeOcean(document.querySelector('#sea'))
-  return ocean(g,display)
-}
-export function waterView(c,g){
-  const shot=oceanFrame(g)
+export function waterView(c,g,shot){
   if(shot.arc)masthead(c,g)
   if(g.mode==='fight'){
+    polishPole(c,g,shot)
     strand(c,shot.strand,g.f.tension)
+    const [x,y]=shot.mouth
+    oval(c,x,y,3.4,3.4,g.f.tension>78?red:gold,ink,1.35)
     drawReadout(c,g,shot)
   }else if(g.mode==='wait'||g.mode==='strike')readBite(c,g,shot)
   else if(shot.arc)castView(c,g,shot)
   else{
+    polishPole(c,g,shot)
+    strand(c,shot.strand,56)
     const ready=g.mode==='net',open=ready&&g.time>=.185
+    const kind=g.f.fish
     shade(c,500,220,ink,'ee',true)
-    serif(c,open?shot.heavy?'Secure the sling!':'Net now!':ready?'Get ready':shot.heavy?'Secured alongside':'Hauling in',640,590,42,gold,'center')
+    const title=open?shot.heavy?'Secure the sling!':'Net now!':ready?'Get ready':shot.heavy?'Secured alongside':'Hauling in'
+    c.save()
+    shadow(c)
+    caps(c,kind.kind,31,591,16,gold)
+    serif(c,kind.name,31,634,32,milk,'left',339)
+    label(c,g.f.elapsed.toFixed(1)+' s   /   '+g.f.rides+' wakes   /   '+g.f.saves+' saves',32,674,17,mint)
+    serif(c,title,640,589,38,gold,'center',479)
     if(ready){
-      label(c,'Click or Space   /   '+Math.max(0,3.4-g.time).toFixed(1)+' s',640,643,22,milk,'center')
-    }
+      line(c,468,632,812,632,'#3b5461',4)
+      line(c,468,632,468+344*Math.max(0,1-g.time/3.4),632,gold,4)
+      label(c,'Click or Space   /   '+Math.max(0,3.4-g.time).toFixed(1)+' s',640,666,21,milk,'center')
+    }else label(c,'Weighing the catch…',640,647,21,milk,'center')
+    const lift=ready?0:Math.min(1,g.time/.733)
+    const value=g.kg*(1-(1-lift)**3)
+    caps(c,ready?'Line load':'Scale reading',1246,591,15,gold,'right')
+    serif(c,ready?Math.round(g.f.tension)+'%':kgText(value),1246,636,38,milk,'right')
+    label(c,ready?'Peak  '+Math.round(g.f.peak)+'%':lift===1?'Weight locked':'Steady the load',1246,675,17,mint,'right')
+    c.restore()
   }
   if(!shot.arc)masthead(c,g)
 }

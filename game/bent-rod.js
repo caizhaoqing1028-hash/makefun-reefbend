@@ -34,13 +34,17 @@ function spline(parent,color,n,radius,endRadius=radius){
 export function buildTackle(scene){
   const arm=group(scene)
   const cork=spline(arm,0x332a24,2,.037,.031)
-  const rod=spline(arm,0x1c2831,30,.024,.012)
+  const graphite=new T.MeshPhongMaterial({color:0x1b3547,side:T.DoubleSide,specular:0xb8cbcc,shininess:47})
+  const rod=spline(arm,graphite,40,.026,.014)
+  const edge=spline(arm,new T.MeshBasicMaterial({color:0xa6c3cb}),35,.0047,.0021)
+  const glossPath=new T.CubicBezierCurve3()
   const eyes=[]
   for(let i=0;i<8;i++){
     const ring=group(arm)
-    const w=.024-i*.00195
-    drum(ring,i%2?0xffbb34:0xe58932,0,0,0,w,.045)
-    hoop(ring,0x2a3443,w*1.28,0,0,.024,.006).rotation.x=Math.PI/2
+    const w=.031-i*.00173
+    drum(ring,i%2?0xffbb34:0xe58932,0,0,0,w,.061)
+    drum(ring,0x161a21,0,.032,0,w+.001,.013)
+    hoop(ring,0x8ea2ac,w*1.28,0,0,.025,.007).rotation.x=Math.PI/2
     bake(ring)
     eyes.push(ring)
   }
@@ -51,8 +55,17 @@ export function buildTackle(scene){
   drum(lure,0xfff8e6,0,.017,0,.069,.043,.069)
   drum(lure,0xffca3f,0,.121,0,.014,.156,.021)
   const hook=group(scene)
-  curve(hook,0xfec952,[[0,.052,0],[0,-.069,0],[.066,-.094,0],[.088,-.046,0]],.014)
-  ball(hook,0xff6430,0,.041,0,.038)
+  const lureColors=[0xff9417,0xbbd4e1,0x4ec9c0,0xeadbd3,0xff5712,0x87efef]
+  const shiny=new T.MeshPhongMaterial({color:0xdfaf5c,specular:0xf0fbff,shininess:44})
+  curve(hook,shiny,[[0,.031,0],[0,-.058,0],[.034,-.074,0],[.057,-.046,0]],.0056)
+  hoop(hook,0xffdfa1,0,.047,0,.011,.003)
+  const bait=ball(hook,new T.MeshPhongMaterial({color:lureColors[0],shininess:38,specular:0xedd9d5}),0,0,0,.027,.038,.021)
+  const fly=group(hook,0,.023,0)
+  for(let i=0;i<7;i++){
+    const s=(i-3)/3
+    curve(fly,i%2?0xeca821:0xfff1c7,[[-.007,0,0],[-.063,s*.027,.003],[-.093+.033*Math.sin(i*2.3),.013+.022*s,.006]],.0021,7,4)
+  }
+  bake(fly)
   const lineCurve=new T.QuadraticBezierCurve3()
   const pole=new T.CubicBezierCurve3()
   const grip=new T.LineCurve3()
@@ -76,6 +89,11 @@ export function buildTackle(scene){
     pole.v3.y-=.051+tension*(side<0?.451:.661)+bend
     pole.v3.z+=.21*steer
     rod.update(pole)
+    glossPath.v0.copy(pole.v0).add(v(-.015,.003,.017))
+    glossPath.v1.copy(pole.v1).add(v(-.011,.024,.014))
+    glossPath.v2.copy(pole.v2).add(v(0,.019,.012))
+    glossPath.v3.copy(pole.v3).add(v(.002,.011,.011))
+    edge.update(glossPath)
     eyes.forEach((loop,i)=>{
       const u=1-(1-i/7)**1.385
       pole.getPoint(u,loop.position)
@@ -94,9 +112,17 @@ export function buildTackle(scene){
     hook.visible=true
     hook.position.copy(end)
     lure.visible=showFloat
-    lineCurve.getPoint(underwater?.35:.96,lure.position)
+    lineCurve.getPoint(underwater?.453:.96,lure.position)
   }
-  return {arm,lure,hook,line,lineCurve,flex,connect}
+  function outfit(gear,t,large){
+    bait.material.color.set(lureColors[gear])
+    hook.scale.setScalar(large?2.59:1)
+    fly.rotation.z=.336*Math.sin(7.16*t)+.19
+    fly.rotation.y=.249*Math.cos(t*4.8)
+    lure.rotation.z=.087*Math.sin(t*3.19)
+    graphite.color.set([0x203340,0x543721,0x195765,0x565c61,0x822414,0x2c4b71][gear])
+  }
+  return {arm,lure,hook,line,lineCurve,pole,flex,connect,outfit}
 }
 export function netHoop(scene){
   const net=group(scene)
@@ -117,4 +143,31 @@ export function netHoop(scene){
   bake(net)
   net.scale.set(1.52,.85,1)
   return net
+}
+
+export function towingGear(scene){
+  const root=group(scene)
+  const cable=new T.CubicBezierCurve3()
+  const line=spline(root,0xffc875,27,.018)
+  const shadow=spline(root,0x312511,27,.028)
+  const dark=new T.CubicBezierCurve3()
+  const hitch=group(root)
+  drum(hitch,0xba6a2d,0,0,0,.133,.24,.177)
+  drum(hitch,0x30252c,0,.11,0,.163,.09,.169)
+  hoop(hitch,0xb8bcc0,0,.179,0,.092,.019)
+  bake(hitch)
+  return {root,span(a,b,sag){
+    root.visible=true
+    hitch.position.copy(a)
+    cable.v0.copy(a);cable.v0.y+=.15
+    cable.v1.lerpVectors(a,b,.318);cable.v1.y-=sag
+    cable.v2.lerpVectors(a,b,.693);cable.v2.y-=sag*.684
+    cable.v3.copy(b)
+    line.update(cable)
+    for(const key of ['v0','v1','v2','v3']){
+      dark[key].copy(cable[key])
+      dark[key].y-=.027
+    }
+    shadow.update(dark)
+  }}
 }

@@ -30,17 +30,19 @@ The game uses native browser modules and WebGL 2. It needs no build, package man
 |---|---|
 |Mouse or arrows|Move the landing ring. The mint dot includes drift while sinking.|
 |Tab|Aim at the next school. Adjust for range, depth and current.|
+|C|Plot a course on the sea chart. Browse with A/D, cycle schools with Tab and press Space to sail. C cancels.|
 |1 / 2|Change ground or tide. Watch the feeding rings move and the fish change.|
 |3 / 4|Cycle owned gear or depth. A heavy jig sinks fast but scares surface feeders.|
 |5|Choose the weather. Storms drive a stronger surge, blow the cast off line and add 35% to catch value.|
+|E|Emergency tow in a fight. Give up 3 m of spare line and this wake to take load off the rod and clear the reef.|
 |B|Visit the log and shop. Use 1–6 there to buy or equip.|
 |S / T|Sell the new catch or tag it on the scale. S in the shed sells all kept fish.|
 |G|Open the atlas. Q and E change grounds. Up and Down browse local species. Drag or use A/D to turn the model. Space plots a hunt. X unpins it on the water.|
 |H / L|From the shop, see the seven-day archive or return to the latest catch.|
-|P / M|Pause and see controls, or toggle audio.|
+|P / M|Pause and see controls, or toggle audio. H switches pages of the manual while paused.|
 |R|From the shed, confirm a replay to restore that day's starting purse and gear.|
 
-Day value counts every landing once, including releases. The purse holds sales and bonuses for the day's value target and first pair of successful wake rides, less spending. All money exists only in the game. Starting a new day archives kept fish and preserves gear and records. Each cast is spent on release. Reloading during a fight forfeits that cast. Progress is local to this browser and origin.
+Day value counts every landing once, including releases. The purse holds sales and bonuses for the day's value target and first pair of successful wake rides, less spending. One tank powers one emergency tow. Landing a pair of wake rides earns a single refill that day, up to the tank's capacity. All money exists only in the game. Starting a new day archives kept fish and preserves gear and records. Each cast is spent on release. Reloading during a fight forfeits that cast. Progress is local to this browser and origin.
 
 ## Follow the food chain
 
