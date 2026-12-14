@@ -147,7 +147,10 @@ export function release(g) {
   const reading=inspectCast(day,g.cast)
   g.spot=reading.spot
   g.miss=reading.detail
-  day.trail=null
+  if(day.trail!==null){
+    day.trail=null
+    focusSchool(g,g.target)
+  }
   day.casts+=1
   const roll=(day.seed*13+day.casts*37)%101
   const size=.84+.0036*roll
@@ -177,7 +180,7 @@ function escapeHook(g,title,help) {
 export function readFloat(g) {
   const age=g.time-g.cast.seconds
   const count=g.spot?.fish.taps??0
-  const interval=g.spot?.giant?.64:.78
+  const interval=g.spot?.giant ? .64 : .78
   const index=Math.floor(age/interval)
   const peck=index>=0&&index<count?Math.max(0,1-(age%interval)*4):0
   return {age,peck,index,commit:age>count*interval+.32}

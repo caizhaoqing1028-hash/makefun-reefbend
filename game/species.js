@@ -132,18 +132,76 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
   c.restore()
 }
 
+// During a reversal the cheek, flank and tail rotate at different speeds.
+// Project elliptical cross sections of the fish along a bending spine.
+function faceCamera(c,fish,x,y,L,t,yaw) {
+  const [back,flank,belly,fin]=fish.paint
+  const scale=L/430
+  const tilt=sin(yaw)
+  const width=fish.style==='roll'?1.22:fish.style==='sprint'?.67:1
+  const stations=[[0,12,9],[16,31,20],[48,46,40],[92,55,55],
+    [144,56,63],[205,44,53],[261,25,33],[324,10,14]]
+  const body=stations.map(([z,w,h],i)=>{
+    const a=yaw+.66*sin(i*.43)*cos(yaw)
+    const bend=sin(a)
+    const depth=z*cos(a)
+    const perspective=720/(720+depth)
+    const cx=x-z*scale*bend*perspective
+    const cy=y-scale*depth*.1+sin(i*.7+8*t)*i
+    return {cx,cy,rx:scale*perspective*w*width,ry:scale*perspective*h*width,bend}
+  })
+  const tail=body.at(-1)
+  const end=tail.cx-scale*64*sin(yaw+cos(yaw)+sin(9*t)*.38)
+  poly(c,[[tail.cx,tail.cy-6],[end,tail.cy-54*scale],[end+10,tail.cy],
+    [end,tail.cy+51*scale],[tail.cx,tail.cy+6]],fin,ink,3)
+  const rays=fish.style==='leap'?1.8:1.25
+  const crown=body.slice(2,7).map(({cx,cy,ry})=>[cx-17,cy-ry*rays])
+  poly(c,[...crown,[body[6].cx,body[6].cy],[body[2].cx,body[2].cy]],fin,ink,3)
+  for(let i=body.length-1;i>0;i--){
+    const b=body[i],a=body[i-1]
+    const material=gradient(c,b.cx,b.cy-b.ry,b.cx,b.cy+b.ry,back,flank,belly)
+    const edge=[[b.cx,b.cy-b.ry],[a.cx,a.cy-a.ry],[a.cx,a.cy+a.ry],[b.cx,b.cy+b.ry]]
+    poly(c,edge,material)
+    oval(c,b.cx,b.cy,b.rx,b.ry,material)
+    if(i===3)for(const s of [-1,1]){
+      const u=b.cx+s*b.rx
+      poly(c,[[u,b.cy],[u+s*scale*54,b.cy+scale*29],[u,b.cy+scale*15]],fin,ink,2)
+    }
+  }
+  const head=body[2]
+  for(const s of [-1,1]){
+    const foreshorten=Math.max(.1,1+s*tilt)
+    const u=head.cx+s*head.rx*.81
+    const v=head.cy-9*scale
+    oval(c,u,v,10*scale*foreshorten,14*scale,gold,ink,2)
+    oval(c,u,v,6*scale*foreshorten,10*scale,ink)
+    oval(c,u-2,v-3,2,2,milk)
+  }
+  oval(c,x,y+4,18*scale,9*scale,'#70263c',ink,3)
+  oval(c,x,y+9,12*scale,2*scale,milk)
+}
 let skin
-export function atWaterline(c,fish,x,y,L,dir,angle,t,energy,horizon) {
+export function atWaterline(c,fish,x,y,L,dir,angle,t,energy,horizon,yaw=dir*PI/2) {
   if(!skin){
     skin=document.createElement('canvas')
     skin.width=1280;skin.height=720
   }
   const brush=skin.getContext('2d')
   brush.clearRect(0,0,1280,720)
-  drawFish(brush,fish,x,y,L,dir,angle,t,energy)
+  const facing=Math.abs(sin(yaw))
+  if(facing<.97)faceCamera(brush,fish,x,y,L,t,yaw)
+  if(facing>.48){
+    brush.save()
+    brush.globalAlpha=Math.min(1,(facing-.48)/.48)
+    brush.translate(x,y)
+    brush.scale(facing,1)
+    drawFish(brush,fish,0,0,L,dir,angle,t,energy)
+    brush.restore()
+  }
+  const margin=facing<.97?L*.67:140
   const base=Math.round(horizon)
-  const lo=Math.floor(Math.max(0,x+(dir>0?-L*1.2:-140)))
-  const w=Math.min(1280-lo,Math.ceil(L*1.2+155))
+  const lo=Math.floor(Math.max(0,x-(dir>0?L*1.2:margin)))
+  const w=Math.min(1280-lo,Math.ceil(L*1.2+margin+15))
   c.save()
   // Ripples compress and break the reflected silhouette.
   for(let i=0;i<104;i+=3){

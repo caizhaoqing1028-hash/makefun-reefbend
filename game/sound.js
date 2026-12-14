@@ -19,6 +19,9 @@ function note(start,end,length,type,volume,offset=0){
 export function cue(type,rig) {
   if(!audio)return
   switch(type){
+    case 'rock':
+      for(let i=0;i<5;i++)note(196-i*12,64,.13,'sawtooth',.035,i*.085)
+      break
     case 'splash':
       for(let i=0;i<11;i++)note(rig.sound+i*57,54+i*31,.17,'triangle',.05,i*.014)
       break

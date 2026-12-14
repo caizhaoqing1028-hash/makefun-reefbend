@@ -19,7 +19,7 @@ export function dockView(c,g) {
   const item=land?d.log.at(-1):d.log.reduce((a,b)=>!a||a.kg<b.kg?b:a,null)
   box(c,36,33,1208,654,31,ink,milk,3)
   label(c,land?'ON THE SCALE':over?'DAY '+d.number+'   /   FINAL LOG':'TACKLE SHED',74,85,36,gold)
-  label(c,'Seed '+d.seed+'    ·    '+d.casts+' / 5 casts',745,85,18,milk,'right')
+  if(!g.notice)label(c,'Seed '+d.seed+'    ·    '+d.casts+' / 5 casts',745,85,18,milk,'right')
   box(c,66,133,688,329,20,gradient(c,0,133,0,462,'#fff9dd','#ffc469'))
   for(let i=0;i<=60;i++){
     const x=103+i*10.2
@@ -28,11 +28,13 @@ export function dockView(c,g) {
   }
   if(item){
     const f=fishery.find(f=>f.name===item.name)
-    const width=133+Math.min(311,Math.sqrt(item.kg)*95)
+    const maxWidth=f.style==='roll'?316:f.style==='sprint'?388:f.style==='dive'?382:427
+    const width=Math.min(maxWidth,133+Math.sqrt(item.kg)*95)
     label(c,item.name,729,170,26,ink,'right')
     label(c,item.kg.toFixed(1)+' kg',729,234,40,ink,'right',900,163)
     oval(c,103+width*.5,382,width*.45,9,'#9d543239')
     drawFish(c,f,103,f.name==='Roosterfish'?295:282,width,-1,.006,g.clock,.14)
+    label(c,'$'+item.value+' value',727,333,24,'#813323','right')
     if(item.record)label(c,'PERSONAL BEST',730,284,15,'#a43b24','right')
   }else label(c,'No landings yet',410,300,39,ink,'center')
   label(c,'DAY VALUE',786,74,17,mint)
@@ -52,7 +54,7 @@ export function dockView(c,g) {
   label(c,'Purse   $'+d.coins,789,446,23,gold)
   if(land){
     if(!item.sold)button(c,g,'sell',979,422,228,45,'S   Sell for $'+item.value,gold)
-    label(c,item.sold?'Added to purse':'Next cast keeps this fish',80,514,24,milk)
+    label(c,item.sold?'Added to purse':over?'Keep it in your day log':'Next cast keeps this fish',80,514,24,milk)
     label(c,'Peak load  '+Math.round(g.f.peak)+'%    /    '+g.f.saves+' saves    /    '+g.f.elapsed.toFixed(1)+' s',80,553,19,mint)
     button(c,g,'book',778,515,428,57,'B   Open log & buy tackle',mint)
     button(c,g,'back',778,594,428,57,over?'Space   Day report':'Space   Next cast',gold)
@@ -98,7 +100,7 @@ export function fieldGuide(c,g) {
         drawFish(c,f,x+15,y+62,131,-1,.02,g.clock,.35)
         const best=g.day.best[f.name]
         label(c,f.name,x+163,y+24,21,milk)
-        label(c,f.style.toUpperCase()+'   ·   '+f.taps+' taps',x+163,y+54,16,mint)
+        label(c,f.style.toUpperCase()+'   ·   '+f.taps+(f.taps===1?' tap':' taps'),x+163,y+54,16,mint)
         label(c,'$'+f.rate+'/kg    '+(best?best.toFixed(1)+' kg':j===3?'Tag to find':'Uncaught'),x+163,y+83,16,gold)
       }
     }

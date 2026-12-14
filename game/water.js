@@ -75,7 +75,7 @@ function horizon(c,day,p,r) {
   if(day.site===0) {
     island(c,70,233,470,113,p,r)
     island(c,1140,230,553,78,p,r)
-    tower(c,951,189,.59)
+    tower(c,935,190,.57)
     for(let i=0;i<10;i++){
       const x=974+i*26+r()*12,y=194+14*r(),w=13+r()*19
       box(c,x,y,w,22,0,i%2?'#ffd998':'#ffedca')
@@ -92,7 +92,7 @@ function horizon(c,day,p,r) {
       poly(c,[[x,y],[x+24,y+5],[x+33,y+19],[x+5,y+12]],i%2?'#ffb38465':'#ffb3843a')
     }
     fill(c,'M-10 119 L38 157 L52 230 L5 245 M61 179 L83 192 L62 238 L52 242 M272 184 L294 181 L332 227 L291 236','#27173880')
-    palm(c,260,146,.82,.51);palm(c,78,108,.94,-.12)
+    palm(c,161,151,.68,.22);palm(c,78,108,.94,-.12)
     island(c,1240,231,485,155,p,r)
     for(let i=0;i<5;i++)palm(c,1125+i*31,164,.76,i*.13)
   } else {
