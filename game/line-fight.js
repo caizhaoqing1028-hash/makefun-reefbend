@@ -1,0 +1,72 @@
+// One lateral metre changes the clearance on BOTH sides of the boat.
+export function hookFish(fish, rig, lane, distance, wall, seed) {
+  return {
+    fish, rig, lane, distance, wall, seed, end: '', phase: 'load', time: 0,
+    run: 0, side: lane < 0 ? -1 : 1, tension: 48, slack: 0, scrape: 0,
+    peak: 48, elapsed: 0, pull: 0, saves: 0, fray: 0
+  }
+}
+
+export const step = 1 / 120
+export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+export const gap = f => f.wall - f.side * f.lane
+export const windup = f => f.fish.warn
+export const burst = f => f.fish.burst
+export const rest = f => f.fish.rest + Math.min(1.8, f.run * .22)
+
+export function fightTick(f, reel, steer) {
+  if (f.end) return
+  const d = step
+  f.time += d
+  f.elapsed += d
+  const rush = f.phase === 'run'
+  const quiet = f.phase === 'rest'
+  const power = f.fish.power * Math.max(.63, 1 - .07 * f.run)
+  f.pull += clamp(steer - f.pull, -d * 4, d * 4)
+  const load = Math.abs(f.pull)
+  const strain = rush ? 34 * power : quiet ? -20 : 4
+  const drag = reel ? (quiet ? 6 : 19) * f.rig.speed : -43 * f.rig.brake
+  f.tension += (strain + drag + load * (rush ? 29 : 23)) * d
+  if (reel && quiet && f.tension < 32) f.tension += 45 * d
+  f.tension = clamp(f.tension, 0, 100)
+  f.peak = Math.max(f.peak, f.tension)
+  f.slack = f.tension < 5 ? f.slack + d : Math.max(0, f.slack - d * 3)
+
+  // Under load, line can peel off even against the clutch.
+  const payout = rush ? (reel ? .32 : 1.45) * power : reel ? 0 : .26
+  f.distance += d * (payout - (reel ? (quiet ? 2.8 : rush ? .24 : 1.02) * f.rig.speed : 0))
+  f.lane += d * ((rush ? f.side * power * (reel ? 1.32 : 2.48) : 0) + f.pull * (rush ? 2.15 : 3.35))
+  if (Math.abs(f.lane) >= f.wall) {
+    f.lane = Math.sign(f.lane) * f.wall
+    f.scrape += d
+    if (f.scrape >= .92) f.end = 'Reef snag'
+  } else if (f.scrape && Math.abs(f.lane) < f.wall - .18) {
+    f.saves++
+    f.scrape = 0
+    f.fray = 1.2
+  }
+  f.fray = Math.max(0, f.fray - d)
+  if (f.tension >= 100) f.end = 'Line snapped'
+  else if (f.slack >= 1.05) f.end = 'Slack hook'
+  else if (f.distance >= f.rig.spool) f.end = 'Empty spool'
+  else if (f.distance <= 1 && !f.scrape) f.end = 'net'
+  if (f.end) return
+
+  if (f.time + 1e-9 >= (rush ? burst(f) : quiet ? rest(f) : windup(f))) {
+    f.time = 0
+    f.phase = rush ? 'rest' : quiet ? 'load' : 'run'
+    if (quiet) {
+      f.run++
+      f.seed = (Math.imul(1664525, f.seed) + 1013904223) >>> 0
+      if (f.fish.style === 'dive') f.side = f.lane < 0 ? -1 : 1
+      else if (f.fish.style === 'dart' || f.seed / 4294967296 < .65) f.side *= -1
+    }
+  }
+}
+
+// Stop at the end of the committed rush. Never peek at the next random turn.
+export function projectRun(f, reel, steer) {
+  const copy = { ...f }
+  while (copy.phase !== 'rest' && !copy.end) fightTick(copy, reel, steer)
+  return copy
+}
