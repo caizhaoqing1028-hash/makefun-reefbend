@@ -1,7 +1,7 @@
 import { sea } from './water.js'
 import { ink,milk,gold,mint,red,box,oval,line,label,local,sin,gradient } from './paint.js'
-import { fishery,rods } from './tidewater.js'
-import { challenge,total } from './catch-log.js'
+import { fishery,rods,coasts,giantFor } from './tidewater.js'
+import { challenge,total,unsold } from './catch-log.js'
 import { drawFish } from './species.js'
 import { button } from './on-water.js'
 
@@ -45,27 +45,30 @@ export function dockView(c,g) {
     if(a){
       label(c,a.kg.toFixed(1)+' kg',1053,y,18,milk,'right')
       label(c,'$'+a.value,1120,y,19,gold,'right')
-      label(c,a.sold?'SOLD':'KEPT',1200,y,15,mint,'right')
+      label(c,a.sold?'SOLD':a.tagged?'TAG':'KEPT',1200,y,15,mint,'right')
     }
   }
-  label(c,'Goal $'+challenge(d)+(total(d)>=challenge(d)?' ✓':'')+'    /    Best day $'+d.history,789,412,18,mint)
+  label(c,'Goal $'+challenge(d)+(d.goalPaid?'   +$12 paid':'   /   +$12 bonus')+'    ·    Best $'+d.history,789,397,17,mint)
   label(c,'Purse   $'+d.coins,789,446,23,gold)
   if(land){
     if(!item.sold)button(c,g,'sell',979,422,228,45,'S   Sell for $'+item.value,gold)
-    label(c,item.sold?'Added to purse':'Keep it or sell for tackle',80,514,24,milk)
+    label(c,item.sold?'Added to purse':'Next cast keeps this fish',80,514,24,milk)
     label(c,'Peak load  '+Math.round(g.f.peak)+'%    /    '+g.f.saves+' saves    /    '+g.f.elapsed.toFixed(1)+' s',80,553,19,mint)
     button(c,g,'book',778,515,428,57,'B   Open log & buy tackle',mint)
     button(c,g,'back',778,594,428,57,over?'Space   Day report':'Space   Next cast',gold)
-    label(c,'Field guide    '+Object.keys(d.best).length+' / 9 species',80,623,20,milk)
+    if(!item.sold&&!over)button(c,g,'tag',69,596,645,57,'T   Release it to follow '+giantFor(d.site).name+' next cast',mint,21)
+    else label(c,'Field guide    '+Object.keys(d.best).length+' / 12 species',80,623,20,milk)
   } else {
-    if(d.log.some(a=>!a.sold))button(c,g,'sellAll',1014,420,193,44,'S   Sell kept fish',gold,17)
+    const pending=unsold(d)
+    if(pending)button(c,g,'sellAll',993,420,214,44,'S   Sell for $'+pending,gold,17)
+    if(g.notice)label(c,g.notice,748,85,19,gold,'right',800,285)
     for(let i=0;i<3;i++){
       const rig=rods[i],x=68+i*387
       const state=i===d.rod?'Fitted':d.owned.includes(i)?'Equip':'Buy $'+rig.price
       button(c,g,'rig'+i,x,485,363,50,(i+1)+'   '+rig.name+'    /    '+state,i===d.rod?mint:milk,19)
       label(c,rig.hint+'  ·  '+rig.range+' m',x+8,563,17,milk)
     }
-    button(c,g,'guide',69,602,311,52,'G   Field guide    '+Object.keys(d.best).length+' / 9')
+    button(c,g,'guide',69,602,311,52,'G   Field guide    '+Object.keys(d.best).length+' / 12')
     button(c,g,'retry',397,602,333,52,'R   Replay day · roll back')
     button(c,g,over?'next':'back',747,602,459,52,over?'Space   Start next day':'Space   Return to water',gold)
   }
@@ -73,14 +76,33 @@ export function dockView(c,g) {
 export function fieldGuide(c,g) {
   box(c,0,0,1280,720,0,ink)
   label(c,'FIELD GUIDE   /   PERSONAL BESTS',44,49,32,gold)
-  fishery.forEach((f,i)=>{
-    const x=40+i%3*402,y=96+Math.floor(i/3)*176
-    box(c,x,y,389,161,15,'#12495a')
-    drawFish(c,f,x+16,y+86,142,-1,.02,g.clock)
-    label(c,f.name,x+178,y+32,22,milk)
-    label(c,f.style.toUpperCase()+'   ·   '+f.taps+' taps',x+178,y+68,17,mint)
-    label(c,'$'+f.rate+' / kg',x+178,y+99,17,gold)
-    label(c,g.day.best[f.name]?g.day.best[f.name].toFixed(1)+' kg':'Not caught',x+178,y+132,18,milk)
-  })
-  button(c,g,'book',460,636,360,55,'Back to log   ·   B',gold)
+  if(g.page===1){
+    label(c,'Last seven days    /    catch value, top weight and kept fish',64,115,22,mint)
+    if(!g.day.archive.length)label(c,'Finish a day to start your archive.',640,335,26,milk,'center')
+    g.day.archive.forEach((day,i)=>{
+      const y=178+i*62
+      label(c,'Day '+day.number,64,y,22,milk)
+      label(c,day.caught+' landed',225,y,21,mint)
+      label(c,'$'+day.value,412,y,24,gold)
+      label(c,day.best.toFixed(1)+' kg',557,y,20,milk)
+      label(c,day.kept.join(', ')||'—',732,y,18,milk,'left',700,464)
+    })
+  }else{
+    for(let i=0;i<3;i++){
+      const x=44+i*400
+      label(c,coasts[i].name,x,104,24,mint)
+      for(let j=0;j<4;j++){
+        const f=j===3?giantFor(i):fishery[3*i+j]
+        const y=136+119*j
+        box(c,x,y,380,109,14,j===3?'#584048':'#12495a')
+        drawFish(c,f,x+15,y+62,131,-1,.02,g.clock,.35)
+        const best=g.day.best[f.name]
+        label(c,f.name,x+163,y+24,21,milk)
+        label(c,f.style.toUpperCase()+'   ·   '+f.taps+' taps',x+163,y+54,16,mint)
+        label(c,'$'+f.rate+'/kg    '+(best?best.toFixed(1)+' kg':j===3?'Tag to find':'Uncaught'),x+163,y+83,16,gold)
+      }
+    }
+  }
+  button(c,g,'page',236,635,392,55,g.page?'Space   Field guide':'Space   Day archive',mint)
+  button(c,g,'book',647,635,392,55,'Back to log   ·   B',gold)
 }

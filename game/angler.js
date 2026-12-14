@@ -1,132 +1,257 @@
-import { hookFish, fightTick, step, clamp } from './line-fight.js'
-import { shoals, castPath, findBite, coasts, rods } from './tidewater.js'
-import { newDay, sell, fitRig, weigh, storeDay } from './catch-log.js'
+import { fightTick, hookFish, clamp, step } from './line-fight.js'
+import { inspectCast, shoals, rods, coasts, castPath } from './tidewater.js'
+import { newDay, weigh, storeDay, tagCatch, sell, fitRig, unsold } from './catch-log.js'
 
-export function launch(day, sound) {
-  const state={day,clock:0,paused:false,muted:false,held:false,steer:0,keys:new Set(),buttons:[],sound}
-  change(state,day.casts>=5?'dock':'aim')
-  focusSchool(state,0)
-  return state
+export function launch(day,sound) {
+  const g={day,sound,clock:0,keys:new Set(),buttons:[],paused:false,muted:false,notice:''}
+  ready(g,day.trail===day.site?1:0)
+  return g
 }
-function change(g,mode) {
-  g.mode=mode
-  g.time=0
+function clearControls(g) {
+  g.keys.clear()
   g.held=false
   g.steer=0
-  g.keys.clear()
-  g.buttons=[]
+  g.buttons.length=0
+}
+function enter(g,next) {
+  clearControls(g)
+  g.mode=next
+  g.time=0
+  g.notice=''
+  if(['flight','aim','land','dock'].includes(next))g.saved=storeDay(g.day)
+}
+function ready(g,index) {
+  focusSchool(g,index)
+  enter(g,g.day.casts<5?'aim':'dock')
+}
+export function focusSchool(g,index) {
+  const school=shoals(g.day)[index]
+  g.target=index
+  g.aim={metres:school.metres,x:school.x}
+}
+function shop(g,cmd) {
+  const day=g.day
+  const last=day.log.at(-1)
+  switch(cmd){
+    case 'next':
+      if(day.casts!==5)return
+      g.day=newDay(day)
+      ready(g,0)
+      break
+    case 'retry':
+      enter(g,'confirm')
+      break
+    case 'reset':
+      g.day=newDay(day,true)
+      ready(g,0)
+      break
+    case 'back':
+      if(g.mode==='confirm'||g.mode==='guide')enter(g,'dock')
+      else if(day.casts===5)enter(g,'dock')
+      else enter(g,'aim')
+      break
+    case 'book':
+      enter(g,'dock')
+      break
+    case 'guide':
+      if(g.mode==='dock'){g.page=0;enter(g,'guide')}
+      break
+    case 'page':
+      g.page=1-g.page
+      break
+    case 'tag':
+      if(g.mode==='land'&&tagCatch(day)){
+        day.site=last.site
+        ready(g,1)
+        g.sound('save')
+      }
+      break
+    case 'sell':
+      if(!last||last.sold||last.tagged)return
+      sell(day,last)
+      g.sound('chime')
+      break
+    case 'sellAll': {
+      const amount=unsold(day)
+      if(!amount)return
+      for(const item of day.log)sell(day,item)
+      g.notice='Sold catch   +$'+amount
+      g.sound('chime')
+      break
+    }
+    default:
+      if(cmd.startsWith('rig')){
+        g.notice=fitRig(day,Number(cmd.at(-1)))
+        g.sound(g.notice?.startsWith('Need')?'tap':'save')
+      }
+  }
   g.saved=storeDay(g.day)
 }
-export function focusSchool(g,i) {
-  const spot = shoals(g.day)[i]
-  g.aim={x:spot.x,metres:spot.metres}
-  g.target=i
+function selectCast(g,cmd) {
+  const day=g.day
+  if(cmd==='go'){
+    enter(g,'charge')
+    g.held=true
+    return
+  }
+  if(cmd==='book')return enter(g,'dock')
+  if(cmd==='target')focusSchool(g,(g.target+1)%3)
+  if(cmd==='tide'||cmd==='site'){
+    day[cmd]=(day[cmd]+1)%3
+    focusSchool(g,g.target)
+  }
+  if(cmd==='depth')day.depth=1+day.depth%3
+  if(cmd==='rig'){
+    const next=(day.owned.indexOf(day.rod)+1)%day.owned.length
+    day.rod=day.owned[next]
+    if(day.owned.length===1)enter(g,'dock')
+  }
+  g.saved=storeDay(day)
 }
-export function action(g,key) {
-  const d=g.day
-  if(key==='mute'){g.muted=!g.muted;return}
-  if(key==='pause'){
+export function action(g,cmd) {
+  if(!cmd)return
+  if(cmd==='mute'){
+    g.muted=!g.muted
+    return
+  }
+  if(cmd==='pause'){
     g.paused=!g.paused
-    g.held=false;g.steer=0;g.keys.clear()
-    if(g.mode==='charge')change(g,'aim')
+    clearControls(g)
+    if(g.mode==='charge')enter(g,'aim')
     return
   }
   if(g.paused)return
-  if(['dock','land','lost'].includes(g.mode)){
-    if(key==='sell')sell(d,d.log.at(-1))
-    if(key==='sellAll')d.log.forEach(item=>sell(d,item))
-    if(key==='next' && g.mode==='dock' && d.casts>=5){
-      g.day=newDay(d)
-      change(g,'aim');focusSchool(g,0)
-    } else if(key==='retry' && g.mode==='dock'){
-      g.day=newDay(d,true)
-      change(g,'aim');focusSchool(g,0)
-    } else if(key==='back'){
-      change(g,d.casts>=5?'dock':'aim')
-    } else if(key==='book')change(g,'dock')
-    else if(key.startsWith('rig'))fitRig(d,Number(key.slice(-1)))
-    g.saved=storeDay(g.day)
-    return
-  }
-  if(g.mode==='aim'){
-    if(key==='book')change(g,'dock')
-    if(key==='site'||key==='tide'){
-      d[key]=(d[key]+1)%3
-      focusSchool(g,g.target)
-    }
-    if(key==='depth')d.depth=d.depth%3+1
-    if(key==='rig')d.rod=d.owned[(d.owned.indexOf(d.rod)+1)%d.owned.length]
-    if(key==='target')focusSchool(g,(g.target+1)%3)
-    if(key==='go'){change(g,'charge');g.held=true}
-  } else if(key==='go'){
-    if(g.mode==='wait')lose(g,'Too early','Wait for the float to dive.')
-    else if(g.mode==='strike'){
-      const s=g.spot
-      const wall=coasts[d.site].wall
-      const lane=clamp((g.cast.x+g.cast.drift-675)/335*(wall-1.7),-wall+.8,wall-.8)
-      g.f=hookFish(s.fish,rods[d.rod],lane,g.cast.metres,wall,d.seed+d.casts)
-      change(g,'fight');g.sound('hook')
-    } else if(g.mode==='fight')g.held=true
-    else if(g.mode==='net'){
+  if(['land','lost','dock','confirm','guide'].includes(g.mode))return shop(g,cmd)
+  if(g.mode==='aim')return selectCast(g,cmd)
+  if(cmd!=='go')return
+  switch(g.mode){
+    case 'wait':escapeHook(g,'Too early','Ignore the taps. Lift when the float dives.');break
+    case 'strike':setHook(g);break
+    case 'fight':g.held=true;break
+    case 'net':
       if(g.time<.28)return
-      change(g,'lift');g.sound('splash')
-    }
+      enter(g,'lift')
+      g.sound('splash')
+      break
   }
+}
+export function charge(g) {
+  return clamp(.25+1.1*g.time,.25,1)
 }
 export function release(g) {
   g.held=false
   if(g.mode!=='charge')return
-  const d=g.day
-  g.cast=castPath(d,g.aim,rods[d.rod],charge(g))
-  g.spot=findBite(d,g.cast)
-  d.casts++
-  g.kg=g.spot?Math.round(g.spot.fish.kg*(.84+.36*((d.seed*13+d.casts*37)%101)/100)*10)/10:0
-  change(g,'flight')
+  const day=g.day
+  const rig=rods[day.rod]
+  g.cast=castPath(day,g.aim,rig,charge(g))
+  const reading=inspectCast(day,g.cast)
+  g.spot=reading.spot
+  g.miss=reading.detail
+  day.trail=null
+  day.casts+=1
+  const roll=(day.seed*13+day.casts*37)%101
+  const size=.84+.0036*roll
+  g.kg=g.spot?Math.round(10*g.spot.fish.kg*size)/10:0
+  g.strikes=0
+  enter(g,'flight')
   g.sound('whip')
 }
-export const charge=g=>Math.min(1,.25+g.time*1.1)
-function lose(g,why,tip) {
-  g.why=why;g.tip=tip
-  change(g,'lost')
+function setHook(g) {
+  const {site,rod,seed,casts}=g.day
+  const {wall}=coasts[site]
+  const offset=(g.cast.x+g.cast.drift-675)/335
+  const lane=clamp(offset*(wall-1.7),.8-wall,wall-.8)
+  g.f=hookFish(g.spot.fish,rods[rod],lane,g.cast.metres,wall,seed+casts)
+  g.hookDelay=g.time
+  g.turnTime=-1
+  g.oldSide=g.f.side
+  enter(g,'fight')
+  g.sound('hook')
+}
+function escapeHook(g,title,help) {
+  g.why=title
+  g.tip=help
+  enter(g,'lost')
   g.sound('lose')
+}
+export function readFloat(g) {
+  const age=g.time-g.cast.seconds
+  const count=g.spot?.fish.taps??0
+  const interval=g.spot?.giant?.64:.78
+  const index=Math.floor(age/interval)
+  const peck=index>=0&&index<count?Math.max(0,1-(age%interval)*4):0
+  return {age,peck,index,commit:age>count*interval+.32}
+}
+function waitForTake(g) {
+  if(!g.spot){
+    if(g.time>3.5)escapeHook(g,'No bite',g.miss)
+    return
+  }
+  const event=readFloat(g)
+  if(event.peck&&event.index>=g.strikes){
+    g.strikes++
+    g.sound('tap')
+  }
+  if(event.commit){
+    enter(g,'strike')
+    g.sound('bite')
+  }
+}
+const recover={
+  'Reef snag':'Release and sweep away before the rock cuts the line.',
+  'Line snapped':'Stop winding before the surge. A sweep adds load.',
+  'Slack hook':'Wind in the moment the fish tires.',
+  'Empty spool':'Save a few metres for a late run.'
+}
+function playRun(g,axis) {
+  const f=g.f
+  const previous=f.phase
+  const saves=f.saves
+  const before=f.side
+  const scraped=f.scrape>0
+  fightTick(f,g.held,axis||g.steer)
+  if(f.side!==before){
+    g.oldSide=before
+    g.turnTime=g.clock
+  }
+  if(f.scrape&&!scraped)g.sound('rock')
+  if(f.saves>saves)g.sound('save')
+  if(f.phase!==previous){
+    const at={load:'tap',run:'splash',rest:'chime'}
+    g.sound(at[f.phase])
+  }
+  if(g.held&&g.time%.14<step)g.sound('reel')
+  if(f.end==='net')enter(g,'net')
+  else if(f.end)escapeHook(g,f.end,recover[f.end])
 }
 export function tick(g) {
   if(g.paused)return
-  const d=g.day
-  g.clock+=step;g.time+=step
-  const axis=Number(g.keys.has('right'))-Number(g.keys.has('left'))
-  if(g.mode==='aim'){
-    g.aim.x=clamp(g.aim.x+axis*290*step,240,1120)
-    g.aim.metres=clamp(g.aim.metres+(Number(g.keys.has('up'))-Number(g.keys.has('down')))*6*step,3,19)
-  }
-  if(g.mode==='flight'&&g.time>.8){
-    change(g,'wait');g.sound('splash')
-  } else if(g.mode==='wait'){
-    const fish=g.spot?.fish
-    if(!fish) {
-      if(g.time>3.5)lose(g,'No bite','Match depth and drift. Jigs scare surface fish.')
-      return
+  g.clock+=step
+  g.time+=step
+  const axis=+g.keys.has('right')-g.keys.has('left')
+  switch(g.mode){
+    case 'aim': {
+      const range=+g.keys.has('up')-g.keys.has('down')
+      g.aim.x=clamp(g.aim.x+axis*290*step,240,1120)
+      g.aim.metres=clamp(g.aim.metres+range*6*step,3,19)
+      break
     }
-    const age=g.time-g.cast.seconds
-    if(age>=0 && age%.78<step)g.sound('tap')
-    if(age>fish.taps*.78+.32){change(g,'strike');g.sound('bite')}
-  } else if(g.mode==='strike' && g.time>g.spot.fish.bite)lose(g,'Spat the bait','Lift as soon as the float dives.')
-  else if(g.mode==='fight'){
-    const f=g.f, phase=f.phase, saves=f.saves
-    fightTick(f,g.held,axis||g.steer)
-    if(f.saves!==saves)g.sound('save')
-    if(f.phase!==phase)g.sound(f.phase==='run'?'splash':f.phase==='rest'?'chime':'tap')
-    if(g.held && g.time%.14<step)g.sound('reel')
-    if(f.end==='net')change(g,'net')
-    else if(f.end)lose(g,f.end,({
-      'Reef snag':'Sweep away from rock while giving line.',
-      'Line snapped':'Release before the rush. Sweep in short arcs.',
-      'Slack hook':'Take up slack before the hook shakes free.',
-      'Empty spool':'Win line back while the fish rests.'
-    })[f.end])
-  } else if(g.mode==='net' && g.time>3.4)lose(g,'Missed the net','Click again as the hoop rises.')
-  else if(g.mode==='lift' && g.time>1.08){
-    weigh(d,{fish:g.spot.fish,kg:g.kg})
-    change(g,'land');g.sound('land')
+    case 'flight':
+      if(g.time>=.8){enter(g,'wait');g.sound('splash')}
+      break
+    case 'wait':waitForTake(g);break
+    case 'strike':
+      if(g.time>=g.spot.fish.bite)escapeHook(g,'Spat the bait','Lift on the hard dive, before the float rises.')
+      break
+    case 'fight':playRun(g,axis);break
+    case 'net':
+      if(g.time>=3.4)escapeHook(g,'Missed the net','Click again when the hoop opens.')
+      break
+    case 'lift':
+      if(g.time>=1.08){
+        weigh(g.day,{fish:g.spot.fish,kg:g.kg})
+        enter(g,'land')
+        g.sound('land')
+      }
   }
 }

@@ -5,14 +5,14 @@ import {fishery} from './tidewater.js'
 export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
   const id=fishery.indexOf(fish)
   const [back,flank,belly,fin]=fish.paint
-  const [height,snout]=[[1.21,0],[1,0],[1.24,0],[.47,75],[1.1,0],[1.11,0],[.78,0],[.93,0],[1.14,0]][id]
+  const [height,snout]=[[1.21,0],[1,0],[1.24,0],[.47,75],[1.1,0],[1.11,0],[.78,0],[.93,0],[1.14,0],[.68,89],[1.51,0],[1,0]][id]
   local(c,x,y,angle,-dir*length/430,length/430)
   c.lineJoin=c.lineCap='round'
   c.scale(1,height)
   const beat=sin(t*8)*kick
   const tail=beat*13
   const r=random(id*83+113)
-  const round=fish.style==='dive'
+  const round=fish.style==='dive'||id===10
   const dark='#092d42'
   local(c,320,tail,beat*.19,1,1)
   const fork=round?'M-8 -14 Q50 -48 86 -40 Q110 3 85 45 Q32 47 -8 11Z':
@@ -23,7 +23,22 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
   fill(c,'M22 -19 Q57 -26 115 -89 L117 -68 Q69 -27 22 -19 M23 18 Q66 28 111 72 L99 74 Q45 42 23 18','#fff3af8c')
   c.restore()
   local(c,0,0,0,1,1)
-  if(id===1){
+  if(id===9){
+    const sail='M107 -41 Q121 -217 182 -195 Q275 -172 307 -50 L290 -25Z'
+    fill(c,sail,gradient(c,0,-200,0,-26,'#05e2ec','#2639b8','#051e52'),ink,4)
+    c.save()
+    c.clip(new Path2D(sail))
+    for(let k=0;k<13;k++){
+      line(c,122+k*14,-21,143+k*15,-208,'#9cfbff91',2)
+      for(let j=0;j<4;j++)oval(c,152+k*13-j*4,-170+j*27,2,4,'#45fff8')
+    }
+    c.restore()
+  }else if(id===10){
+    fill(c,'M68 -40 Q83 -138 121 -113 L159 -57 L256 -29Z',fin,ink,4)
+  }else if(id===11){
+    fill(c,'M70 -45 Q143 -129 205 -78 Q240 -60 294 -37 L264 -13Z',fin,ink,4)
+    fill(c,'M-1 13 Q-18 46 26 46 M11 15 Q-10 45 47 40',null,'#ac4d20',3)
+  }else if(id===1){
     for(let i=6;i>=0;i--){
       const u=78+i*24,h=111-i*7+beat*6,tip=u+112-i*1.7
       fill(c,'M'+u+' -36 Q'+(u+12)+' '+(-h-65)+' '+tip+' '+(-h-19)+' Q'+(u+43)+' '+(-h-15)+' '+(u+29)+' -28Z',gradient(c,0,-154,0,-37,'#ffe464',fin,'#9a2551','#3a1a3d'),dark,3)
@@ -60,10 +75,17 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
     }
   }
   if(id===6||id===3||id===8)fill(c,'M60 -9 Q143 -30 329 1 Q130 -3 74 22Z',id===6?'#ff9e818f':'#ffc95abe')
-  if([2,4,6,8].includes(id)){
+  if(id===11){
+    fill(c,'M40 -32 Q64 10 117 12 T174 -21 Q191 -38 203 -15 T296 10 L351 46 L67 67Z','#fff9ea')
+    for(const [u,v,w] of [[108,-6,28],[186,15,35],[222,-27,29],[290,3,17]])oval(c,u,v,w,w*.64,'#ea3728')
+  }
+  if(id===9){
+    for(let i=0;i<14;i++)line(c,140+i*12,-30,144+i*12,12,'#63f5ff',3)
+  }
+  if([2,4,6,8,10].includes(id)){
     for(let i=0;i<83;i++){
       const u=r()*260+42,v=r()*88-60
-      oval(c,u,v,r()*4+1,r()*3+1,id===4?'#1a7899':back,'#fff6ae86',1.3)
+      oval(c,u,v,r()*4+1,r()*3+1,id===10?milk:id===4?'#1a7899':back,'#fff6ae86',1.3)
     }
   }
   if(length>160){

@@ -1,93 +1,149 @@
-import { launch, action, release, tick } from './angler.js'
-import { resumeDay } from './catch-log.js'
-import { step,clamp } from './line-fight.js'
+import { action, launch, release, tick } from './angler.js'
+import { clamp, step } from './line-fight.js'
 import { rods } from './tidewater.js'
-import { waterView,surfaceY,button } from './on-water.js'
-import { dockView,fieldGuide } from './dock.js'
-import { box,label,milk,ink,gold } from './paint.js'
-import { unlock,cue } from './sound.js'
+import { resumeDay } from './catch-log.js'
+import { button, surfaceY, waterView } from './on-water.js'
+import { dockView, fieldGuide } from './dock.js'
+import { box, gold, ink, label, milk } from './paint.js'
+import { cue, unlock } from './sound.js'
 
-const canvas=document.querySelector('canvas')
-const c=canvas.getContext('2d',{alpha:false})
-c.lineCap=c.lineJoin='round'
-const g=launch(resumeDay(),sound=>{if(!g.muted)cue(sound,rods[g.day.rod])})
-const dir={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyA:'left',KeyD:'right',KeyW:'up',KeyS:'down'}
-function send(k) {
-  if(g.mode==='guide' && !g.paused && ['book','back','go'].includes(k)){g.mode='dock';return}
-  if(g.mode==='dock' && !g.paused && k==='guide'){g.mode='guide';return}
-  if(k)action(g,k)
-}
-addEventListener('keydown',e=>{
-  if(e.altKey||e.ctrlKey||e.metaKey)return
-  if(['Tab','Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault()
-  if(e.repeat)return
-  unlock()
-  if(g.paused && e.code==='Space'){send('pause');return}
-  if(!g.paused && dir[e.code])g.keys.add(dir[e.code])
-  const book=g.mode==='dock',land=g.mode==='land'
-  const k={
-    Space:book&&g.day.casts===5?'next':book||land||g.mode==='lost'?'back':'go',
-    KeyB:book?'back':'book',KeyS:book?'sellAll':land?'sell':null,
-    KeyG:'guide',KeyP:'pause',Escape:'pause',KeyM:'mute',KeyR:'retry',Tab:'target',
-    Digit1:book?'rig0':'site',Digit2:book?'rig1':'tide',Digit3:book?'rig2':'rig',Digit4:'depth'
-  }[e.code]
-  send(k)
+const screen=document.querySelector('canvas')
+const ctx=screen.getContext('2d',{alpha:false})
+ctx.lineCap=ctx.lineJoin='round'
+const game=launch(resumeDay(),name=>{
+  if(!game.muted)cue(name,rods[game.day.rod])
 })
-addEventListener('keyup',e=>{
-  g.keys.delete(dir[e.code])
-  if(e.code==='Space')release(g)
-})
-function cursor(e) {
-  const r=canvas.getBoundingClientRect()
-  g.mx=(e.clientX-r.left)*1280/r.width
-  g.my=(e.clientY-r.top)*720/r.height
-  return g.buttons.find(b=>g.mx>=b.x&&g.mx<=b.x+b.w&&g.my>=b.y&&g.my<=b.y+b.h)
+const arrows=new Map([
+  ['ArrowLeft','left'],['KeyA','left'],['ArrowRight','right'],['KeyD','right'],
+  ['ArrowUp','up'],['KeyW','up'],['ArrowDown','down'],['KeyS','down']
+])
+const shortcuts={
+  aim:{Digit1:'site',Digit2:'tide',Digit3:'rig',Digit4:'depth',Tab:'target',KeyB:'book'},
+  land:{KeyB:'book',KeyS:'sell',KeyT:'tag',Space:'back'},
+  lost:{Space:'back'},
+  guide:{KeyB:'back',Space:'page',Tab:'page'},
+  confirm:{KeyR:'reset',Space:'back'},
+  dock:{KeyB:'back',KeyG:'guide',KeyR:'retry',KeyS:'sellAll',
+    Digit1:'rig0',Digit2:'rig1',Digit3:'rig2'}
 }
-canvas.onpointermove=e=>{
-  const b=cursor(e)
-  canvas.style.cursor=b?'pointer':'crosshair'
-  if(b||g.paused)return
-  if(g.mode==='aim'&&g.my<560&&g.my>190){
-    g.aim.x=clamp(g.mx,240,1120)
-    g.aim.metres=clamp((surfaceY(0)-g.my)/17.6,3,19)
-  }
-  if(g.mode==='fight')g.steer=clamp((g.mx-640)/270,-1,1)
+function command(code) {
+  if(code==='KeyM')return 'mute'
+  if(code==='KeyP'||code==='Escape'||game.paused&&code==='Space')return 'pause'
+  if(game.mode==='dock'&&code==='Space')return game.day.casts===5?'next':'back'
+  return shortcuts[game.mode]?.[code]??(code==='Space'?'go':null)
 }
-canvas.onpointerdown=e=>{
-  if(e.button!==0||!e.isPrimary)return
+let pointer=null
+let holdingKey=false
+function cancel() {
+  pointer=null
+  holdingKey=false
+  if(!game.paused)action(game,'pause')
+}
+window.addEventListener('keydown',event=>{
+  const code=event.code
+  if(event.ctrlKey||event.metaKey||event.altKey)return
+  if(code==='Tab'||code==='Space'||arrows.has(code))event.preventDefault()
+  if(event.repeat)return
   unlock()
-  canvas.setPointerCapture(e.pointerId)
-  send(cursor(e)?.key||'go')
-}
-canvas.onpointerup=e=>{if(e.button===0&&e.isPrimary)release(g)}
-function pause(){if(!g.paused)send('pause')}
-canvas.onpointercancel=pause
-addEventListener('blur',pause)
-document.onvisibilitychange=()=>{if(document.hidden)pause()}
-let last=performance.now(),debt=0
-function frame(now) {
-  debt+=clamp((now-last)/1000,0,.25)
-  last=now
-  while(debt>=step){tick(g);debt-=step}
-  g.buttons=[]
-  if(g.mode==='guide')fieldGuide(c,g)
-  else if(['land','lost','dock'].includes(g.mode))dockView(c,g)
-  else waterView(c,g)
-  if(!g.saved)label(c,'Save unavailable',381,28,16,ink)
-  if(g.paused){
-    g.buttons=[]
-    box(c,0,0,1280,720,0,'#031b2adc')
-    label(c,'PAUSED',640,159,44,gold,'center')
-    const hints=[
-      '1 Coast   /   2 Tide   /   3 Rig   /   4 Match the depth   /   Tab Pick a school',
-      'Aim with mouse or arrows. Hold Space or click to fill range, release to cast.',
-      'Ignore taps. Lift on BITE. Hold to reel when tired, release in a rush.',
-      'A / D or mouse to sweep. Centre the mouse to rest. Clear a scrape for 1.25 m.',
-      'Click again to net. B opens the log on shore. Five casts per day.'
-    ]
-    hints.forEach((v,i)=>label(c,v,640,238+49*i,22,milk,'center'))
-    button(c,g,'pause',462,523,356,64,'Resume   ·   P',gold,23)
+  if(!game.paused&&arrows.has(code)){
+    game.steer=0
+    game.keys.add(arrows.get(code))
   }
-  requestAnimationFrame(frame)
+  if(code==='Space'){
+    if(pointer!==null)return
+    holdingKey=true
+  }
+  action(game,command(code))
+})
+window.addEventListener('keyup',event=>{
+  game.keys.delete(arrows.get(event.code))
+  if(event.code==='Space'&&holdingKey){
+    holdingKey=false
+    release(game)
+  }
+})
+function hitTest(event) {
+  const bounds=screen.getBoundingClientRect()
+  const x=(event.clientX-bounds.x)*screen.width/bounds.width
+  const y=(event.clientY-bounds.y)*screen.height/bounds.height
+  game.mx=x
+  game.my=y
+  return game.buttons.find(rect=>x>=rect.x&&x<=rect.x+rect.w&&y>=rect.y&&y<=rect.y+rect.h)
 }
-requestAnimationFrame(frame)
+screen.addEventListener('pointermove',event=>{
+  const hit=hitTest(event)
+  screen.style.cursor=hit?'pointer':'crosshair'
+  if(game.paused||hit)return
+  const {mx,my}=game
+  if(game.mode==='aim'&&my>190&&my<560){
+    game.aim={x:clamp(mx,240,1120),metres:clamp((surfaceY(0)-my)/17.6,3,19)}
+  }
+  if(game.mode==='fight'){
+    const deviation=mx-640
+    game.steer=Math.abs(deviation)<55?0:clamp(deviation/270,-1,1)
+  }
+})
+screen.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary||event.button!==0||holdingKey||pointer!==null)return
+  const hit=hitTest(event)
+  unlock()
+  pointer=event.pointerId
+  screen.setPointerCapture(pointer)
+  action(game,hit?.key??'go')
+})
+screen.addEventListener('pointerup',event=>{
+  if(event.pointerId!==pointer)return
+  pointer=null
+  release(game)
+})
+screen.addEventListener('pointercancel',cancel)
+window.addEventListener('blur',cancel)
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)cancel()
+})
+
+function overlay(title,lines) {
+  game.buttons.length=0
+  box(ctx,0,0,1280,720,0,'#031b2aea')
+  label(ctx,title,640,156,44,gold,'center')
+  lines.forEach((hint,i)=>label(ctx,hint,640,225+i*47,22,milk,'center'))
+}
+function render() {
+  game.buttons.length=0
+  const mode=game.mode
+  if(mode==='guide')fieldGuide(ctx,game)
+  else if(['dock','land','lost','confirm'].includes(mode))dockView(ctx,game)
+  else waterView(ctx,game)
+  if(!game.saved)label(ctx,'Save disabled',386,36,18,ink)
+  if(game.paused){
+    overlay('PAUSED',[
+      '1 Coast   /   2 Tide   /   3 Rig   /   4 Depth   /   Tab Change school',
+      'Aim with mouse or arrows. Hold click or Space until the ring turns gold.',
+      'Lift on the dive. Wind when tired. Read the three outcomes before a surge.',
+      'A / D or mouse to sweep. Centre to rest. Escaping a scrape costs 1.25 m.',
+      'Click again to net. Sell for tackle or tag to follow a giant next cast.',
+      'Five casts per day. Open B on shore to buy, browse or replay.'
+    ])
+    button(ctx,game,'pause',465,531,350,58,'P   Resume',gold,24)
+  }else if(mode==='confirm'){
+    overlay('REPLAY DAY '+game.day.number+'?',[
+      'Reset the purse, gear and records to the start of this day.',
+      'Everything caught today will be lost.'
+    ])
+    button(ctx,game,'back',308,412,321,61,'Space   Go back')
+    button(ctx,game,'reset',653,412,321,61,'R   Reset day',gold)
+  }
+}
+let start=performance.now()
+let carry=0
+function drawFrame(time) {
+  carry+=clamp((time-start)*.001,0,.25)
+  start=time
+  while(carry+1e-10>=step){
+    tick(game)
+    carry-=step
+  }
+  render()
+  requestAnimationFrame(drawFrame)
+}
+requestAnimationFrame(drawFrame)

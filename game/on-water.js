@@ -1,8 +1,8 @@
 import { sea, spray, rings, coral, bird, bowWave } from './water.js'
 import { drawFish, atWaterline } from './species.js'
 import { drawRod, trace, bobber } from './rod.js'
-import { charge } from './angler.js'
-import { projectRun, gap, clamp } from './line-fight.js'
+import { charge, readFloat } from './angler.js'
+import { projectRun, gap, clamp, remaining, burst } from './line-fight.js'
 import { coasts, tides, rods, shoals, castPath, weather, findBite } from './tidewater.js'
 import { total } from './catch-log.js'
 import { ink,milk,gold,red,mint,PI,sin,cos,fill,box,oval,poly,line,label,local,gradient,random } from './paint.js'
@@ -109,8 +109,10 @@ function casting(c,g) {
 }
 function underwater(c,g) {
   const d=g.day,t=g.clock,fish=g.spot?.fish
-  const bite=g.mode==='strike',time=bite?g.time:g.time-g.cast.seconds
-  const peck=!bite && time>=0 && time<fish?.taps*.78?Math.max(0,1-(time%.78)*4):0
+  const bite=g.mode==='strike'
+  const tap=readFloat(g)
+  const time=bite?g.time:tap.age
+  const peck=bite?0:tap.peck
   box(c,0,0,1280,720,0,gradient(c,0,0,0,720,'#77efff','#17bdbb','#036789','#032a52'))
   const r=random(216)
   for(let i=0;i<23;i++){
@@ -162,7 +164,7 @@ function fightHud(c,g) {
   const quiet=f.phase==='rest',warn=f.phase==='load'
   const dir=sign<0?'LEFT':'RIGHT',key=sign<0?'D':'A'
   const danger=f.tension>76
-  const sec=(quiet?f.fish.rest+Math.min(1.8,f.run*.22):warn?f.fish.warn:f.fish.burst)-f.time
+  const sec=remaining(f)
   const lead=quiet?'TIRED':warn?'COILING '+dir:(f.fish.style==='leap'?'LEAP ':f.fish.style==='dive'?'DIVE ':'DASH ')+dir
   const caution=f.scrape?'REEF!   '+(.92-f.scrape).toFixed(1)+' s':f.slack?'SLACK!   Take up line':lead
   const y=575
@@ -196,9 +198,10 @@ function fightHud(c,g) {
 }
 function fighting(c,g) {
   const f=g.f,t=g.clock,rush=f.phase==='run',warn=f.phase==='load'
-  const leap=rush?sin(PI*f.time/f.fish.burst):0
-  const s=f.side,L=clamp(240+f.fish.kg*29,268,492)
-  const air=f.fish.style==='leap'?leap:f.fish.style==='dive'?-.28*leap:.36*leap
+  const leap=rush?sin(PI*f.time/burst(f)):0
+  const s=f.side,L=clamp(240+f.fish.kg*27+g.kg*2,268,492)
+  const jump={leap:1,dive:-.28,dart:.36,sprint:1.18,weave:.65,roll:.4}
+  const air=leap*jump[f.fish.style]
   const x=clamp(713+f.lane*36+s*38,s>0?L+209:403,s<0?1168-L:983)
   const y=363+13*sin(t*3)-136*air+(warn?22*sin(f.time*4):0)
   const turn=warn?.09*sin(f.time*6):0

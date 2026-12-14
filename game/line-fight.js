@@ -10,9 +10,33 @@ export function hookFish(fish, rig, lane, distance, wall, seed) {
 export const step = 1 / 120
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 export const gap = f => f.wall - f.side * f.lane
-export const windup = f => f.fish.warn
-export const burst = f => f.fish.burst
+export const windup = f => f.fish.warn + (f.fish.style==='weave'&&f.run%2 ? .37:0)
+export const burst = f => f.fish.burst - (f.fish.style==='sprint'&&f.run%2 ? .47:0)
 export const rest = f => f.fish.rest + Math.min(1.8, f.run * .22)
+export const remaining = f => (f.phase==='run'?burst(f):f.phase==='rest'?rest(f):windup(f))-f.time
+export function surge(f) {
+  const strength=f.fish.power*Math.max(.63,1-.07*f.run)
+  if(f.phase!=='run')return strength
+  const progress=f.time/burst(f)
+  switch(f.fish.style){
+    case 'sprint':return strength*(progress<.42?1.35:.72)
+    case 'roll':return strength*(1-.48*Math.cos(progress*4*Math.PI))
+    case 'weave':return strength*(.72+progress*.52)
+    case 'dive':return strength*(.74+progress*.52)
+    default:return strength
+  }
+}
+function nextDirection(f) {
+  const nearest=f.lane<0?-1:1
+  switch(f.fish.style){
+    case 'dive':return nearest
+    case 'dart':return -f.side
+    case 'weave':return f.run%3===0?f.side:-f.side
+    case 'roll':return f.run%2?nearest:-nearest
+    case 'sprint':return f.run%2?f.side:-f.side
+    default:return f.seed/4294967296<.65?-f.side:f.side
+  }
+}
 
 export function fightTick(f, reel, steer) {
   if (f.end) return
@@ -21,7 +45,7 @@ export function fightTick(f, reel, steer) {
   f.elapsed += d
   const rush = f.phase === 'run'
   const quiet = f.phase === 'rest'
-  const power = f.fish.power * Math.max(.63, 1 - .07 * f.run)
+  const power = surge(f)
   f.pull += clamp(steer - f.pull, -d * 4, d * 4)
   const load = Math.abs(f.pull)
   const strain = rush ? 34 * power : quiet ? -20 : 4
@@ -66,8 +90,7 @@ export function fightTick(f, reel, steer) {
     if (quiet) {
       f.run++
       f.seed = (Math.imul(1664525, f.seed) + 1013904223) >>> 0
-      if (f.fish.style === 'dive') f.side = f.lane < 0 ? -1 : 1
-      else if (f.fish.style === 'dart' || f.seed / 4294967296 < .65) f.side *= -1
+      f.side=nextDirection(f)
     }
   }
 }
