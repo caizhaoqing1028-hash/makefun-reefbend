@@ -1,9 +1,9 @@
-import { sea, spray, rings, coral, bird } from './water.js'
-import { drawFish } from './species.js'
+import { sea, spray, rings, coral, bird, bowWave } from './water.js'
+import { drawFish, atWaterline } from './species.js'
 import { drawRod, trace, bobber } from './rod.js'
 import { charge } from './angler.js'
 import { projectRun, gap, clamp } from './line-fight.js'
-import { coasts, tides, rods, shoals, castPath, weather } from './tidewater.js'
+import { coasts, tides, rods, shoals, castPath, weather, findBite } from './tidewater.js'
 import { total } from './catch-log.js'
 import { ink,milk,gold,red,mint,PI,sin,cos,fill,box,oval,poly,line,label,local,gradient,random } from './paint.js'
 
@@ -36,10 +36,10 @@ function masthead(c,g) {
   label(c,'DAY '+d.number,237,98,15,mint,'right')
   const x=939
   box(c,x,17,323,91,17,ink,'#fffbd9',2)
-  label(c,'TODAY',x+16,39,15,mint)
+  label(c,'DAY LOG',x+16,39,16,mint)
   label(c,d.log.length+' landed',x+16,64,27,milk)
   label(c,'$'+total(d),x+302,49,34,gold,'right',900)
-  label(c,latest?latest.name+'  ·  '+latest.kg.toFixed(1)+' kg  ·  $'+latest.value:'Five casts   /   Fill your log',x+16,91,16,'#bde8ed')
+  label(c,latest?latest.name+'  ·  '+latest.kg.toFixed(1)+' kg  ·  $'+latest.value:'Five casts   /   Fill your log',x+16,90,18,'#bde8ed')
   label(c,'CAST '+Math.min(5,d.casts+Number(['aim','charge'].includes(g.mode)))+' / 5',x+184,38,14,mint,'center')
   button(c,g,'pause',1194,119,66,34,'Ⅱ   P',milk,15)
   button(c,g,'mute',1094,119,92,34,g.muted?'Muted M':'Sound M',milk,15)
@@ -52,7 +52,6 @@ function casting(c,g) {
   const cast=flight?g.cast:castPath(d,g.aim,rig,a)
   for(const s of schools){
     const x=s.x,y=surfaceY(s.metres)
-    const active=Math.abs(x-cast.x-cast.drift)<105 && Math.abs(cast.metres-s.metres)<1.75
     for(let j=0;j<5;j++){
       const X=x+sin(j*8+t*.8)*68,Y=y+cos(j*6.8+t)*17
       c.globalAlpha=.56
@@ -67,13 +66,14 @@ function casting(c,g) {
       line(c,X+sign*17,Y,X+sign*11,Y-5,'#ebfff8',3)
     }
     if(s.fish.depth===1)bird(c,x+sin(t)*82,y-120+sin(t*3)*5,t,1.25)
-    flag(c,x,y-72,s.fish.name+'  ·  '+s.depth+' m',18,active?gold:ink,active?ink:milk)
   }
   const tip=drawRod(c,0,0,t,d.rod,false,g.mode==='charge'?a*.5:0)
   const end=[cast.x,surfaceY(cast.metres)]
-  const at=p=>[tip[0]+(end[0]-tip[0])*p,tip[1]+(end[1]-tip[1])*p-cast.loft*p*(1-p)*4]
-  for(let i=1;i<39;i++){
-    const pt=at(i/39)
+  const loft=Math.min(cast.loft,tip[1]-.6*16+(end[1]-tip[1])*.32)
+  const at=p=>[tip[0]+(end[0]-tip[0])*p,tip[1]+(end[1]-tip[1])*p-loft*p*(1-p)*4]
+  const n=Math.ceil(Math.hypot(tip[0]-end[0],tip[1]-end[1])/16)
+  for(let i=1;i<n;i++){
+    const pt=at(i/n)
     oval(c,...pt,4,4,gold,ink,1.5)
   }
   oval(c,...end,54,14,'#fff9a642',ink,7)
@@ -83,13 +83,20 @@ function casting(c,g) {
   if(flight){
     const pos=at(Math.min(1,g.time/.8))
     trace(c,tip,pos,42,t);bobber(c,...pos,g.time*9)
+  } else for(const s of schools){
+    const active=Math.abs(s.x-cast.x-cast.drift)<105 && Math.abs(cast.metres-s.metres)<1.75
+    const ready=active&&findBite(d,cast)
+    const col=ready?gold:active?'#ff9878':ink
+    flag(c,s.x,surfaceY(s.metres)-72,s.fish.name+'  ·  '+s.depth+' m',19,col,active?ink:milk)
   }
   const y=561
   box(c,229,y,821,63,16,ink)
   label(c,rig.name+'   /   '+rig.range+' m max',249,y+19,17,mint)
   label(c,rig.hint,249,y+43,17,milk)
   label(c,cast.metres.toFixed(1)+' m',563,y+30,30,gold,'center')
-  label(c,flight?'Casting…':g.mode==='charge'?'Release to cast':'Hold click or Space to cast',1028,y+20,21,milk,'right')
+  const spot=schools.find(s=>Math.abs(s.x-cast.x-cast.drift)<105 && Math.abs(cast.metres-s.metres)<1.75)
+  const help=spot&&spot.depth!==d.depth?'Set depth to '+spot.depth+' m':spot?.fish.depth===1&&d.rod===1?'Jig too loud · swap rig':'Hold click or Space to cast'
+  label(c,flight?'Casting…':g.mode==='charge'?'Release to cast':help,1028,y+20,21,milk,'right')
   label(c,weather[d.sky]+'   '+(schools[0].flow>0?'→':'←')+'   '+Math.abs(schools[0].flow).toFixed(2)+' m/s',1028,y+45,16,mint,'right')
   if(!flight) {
     button(c,g,'site',23,643,184,53,'1   '+coasts[d.site].name)
@@ -192,24 +199,20 @@ function fighting(c,g) {
   const leap=rush?sin(PI*f.time/f.fish.burst):0
   const s=f.side,L=clamp(240+f.fish.kg*29,268,492)
   const air=f.fish.style==='leap'?leap:f.fish.style==='dive'?-.28*leap:.36*leap
-  const x=677+f.lane*35+s*47
-  const y=374+16*sin(t*3)-139*air+(warn?22*sin(f.time*4):0)
+  const x=clamp(713+f.lane*36+s*38,s>0?L+209:403,s<0?1168-L:983)
+  const y=363+13*sin(t*3)-136*air+(warn?22*sin(f.time*4):0)
   const turn=warn?.09*sin(f.time*6):0
-  const tilt=-s*(.106+air*.47+turn)
+  const tilt=-s*(.106+air*.384+turn)
   const tailX=x-s*L*.78*cos(tilt),tailY=y-s*L*.78*sin(tilt)
-  const surface=447+sin(t*3)*6
+  const surface=426+sin(t*3)*6
   oval(c,x-s*L*.45,surface+34,L*.48,24,'#00336452')
   rings(c,x-s*L*.35,surface,t,197)
-  for(let i=0;i<17;i++){
-    const k=sin(i+t*2)
-    line(c,x-s*i*16,surface+i*4,x-s*(i*16+38+k*26),surface+i*4+2,i%3?'#d2fffe77':f.fish.paint[1],3)
-  }
-  spray(c,tailX,Math.max(surface-31,tailY),rush?1.54:.64,t,31)
-  drawFish(c,f.fish,x,y,L,s,tilt,t,rush?1.4:warn?.8:.46)
+  spray(c,tailX,Math.max(surface-31,tailY),rush?1.36:.64,t,31)
+  atWaterline(c,f.fish,x,y,L,s,tilt,t,rush?1.4:warn?.8:.46,surface)
   if(air<.35){
     spray(c,x-s*L*.61,surface+.2,air<0?1.25:.68,t,43)
     rings(c,x,surface,t,102)
-  }else spray(c,tailX+31*s,surface+3,.97,t,38)
+  }else bowWave(c,tailX+30*s,surface+3,.89,t,s)
   const tip=drawRod(c,f.tension,f.pull,t,g.day.rod,g.held)
   trace(c,tip,[x,y],f.tension,t)
   if(f.phase!=='rest'){

@@ -1,16 +1,19 @@
 import {ink,milk,gold,red,sin,cos,PI,fill,box,line,local,oval,gradient} from './paint.js'
 export function drawRod(c,load,pull,t,rig,reeling,casting=0) {
   const b=load/100
-  const u=362+95*b+pull*85-casting*173
-  const v=136+62*b+pull*21+sin(t*5)*3+casting*13
+  const u=292+66*b+pull*58-casting*66
+  const v=91+77*b+pull*16+sin(t*5)*3+casting*46
   const point=a=>{
     const q=1-a
-    return [66*q*q+2*q*a*(150+pull*32)+a*a*u,758*q*q+2*q*a*(165-b*110)+a*a*v]
+    return [59*q*q+2*q*a*(170+pull*42)+a*a*u,758*q*q+2*q*a*(167-b*91)+a*a*v]
   }
   for(let i=0;i<64;i++){
     const a=i/64,[x,y]=point(a),[X,Y]=point(a+1/64)
     const w=(1-a)*18+3
     line(c,x,y,X,Y,ink,w+4)
+  }
+  for(let i=0;i<64;i++){
+    const a=i/64,[x,y]=point(a),[X,Y]=point(a+1/64),w=(1-a)*18+3
     line(c,x,y,X,Y,i%11<2?gold:rig===1?'#ed8243':'#186383',w)
     line(c,x-w*.22,y,X-w*.22,Y,'#eeffff92',w*.16)
   }
@@ -39,9 +42,17 @@ export function trace(c,start,end,tension,t) {
   const [x,y]=start,[u,v]=end
   const sag=Math.max(0,1-tension/62)
   const mid=(x+u)/2+sag*14*sin(4*t)
-  const path='M'+x+' '+y+' Q'+mid+' '+((y+v)*.5+170*sag*sag)+' '+u+' '+v
-  fill(c,path,null,'#062c46',5.5)
-  fill(c,path,null,tension>78?'#ff6a33':'#fff8ad',2.8)
+  const half=(y+v)*.5+135*sag*sag
+  const path='M'+x+' '+y+' Q'+mid+' '+half+' '+u+' '+v
+  fill(c,path,null,'#062c46',6.4)
+  fill(c,path,null,tension>78?'#ff6a33':'#fff8ad',3.1)
+  const bead=.82
+  const px=x*(1-bead)**2+2*bead*(1-bead)*mid+bead**2*u
+  const py=y*(1-bead)**2+2*bead*(1-bead)*half+bead**2*v
+  if(Math.hypot(x-u,y-v)>156){
+    oval(c,px,py,9,4.5,'#fa482b',ink,2,Math.atan2(v-y,u-x))
+    oval(c,px-2,py-2,2,1.5,'#fffed9')
+  }
   oval(c,u,v,6,6,gold,ink,2)
   fill(c,'M'+u+' '+v+'q-4 19 12 10 l-3 -5',null,ink,4)
 }

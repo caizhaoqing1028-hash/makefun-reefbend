@@ -28,12 +28,12 @@ export function dockView(c,g) {
   }
   if(item){
     const f=fishery.find(f=>f.name===item.name)
-    const width=195+Math.min(405,Math.sqrt(item.kg)*107)
-    label(c,item.name,96,174,32,ink)
-    label(c,item.kg.toFixed(1)+' kg',726,176,40,ink,'right',900)
-    oval(c,103+width*.5,380,width*.45,10,'#9d543239')
-    drawFish(c,f,103,f.name==='Roosterfish'?317:303,width,-1,.025,g.clock,.17)
-    if(item.record)label(c,'PERSONAL BEST',719,217,15,'#a43b24','right')
+    const width=133+Math.min(311,Math.sqrt(item.kg)*95)
+    label(c,item.name,729,170,26,ink,'right')
+    label(c,item.kg.toFixed(1)+' kg',729,234,40,ink,'right',900,163)
+    oval(c,103+width*.5,382,width*.45,9,'#9d543239')
+    drawFish(c,f,103,f.name==='Roosterfish'?295:282,width,-1,.006,g.clock,.14)
+    if(item.record)label(c,'PERSONAL BEST',730,284,15,'#a43b24','right')
   }else label(c,'No landings yet',410,300,39,ink,'center')
   label(c,'DAY VALUE',786,74,17,mint)
   label(c,'$'+total(d),1200,86,55,gold,'right')

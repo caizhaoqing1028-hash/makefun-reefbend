@@ -14,7 +14,6 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
   const r=random(id*83+113)
   const round=fish.style==='dive'
   const dark='#092d42'
-  const Y=tail.toFixed(2)
   local(c,320,tail,beat*.19,1,1)
   const fork=round?'M-8 -14 Q50 -48 86 -40 Q110 3 85 45 Q32 47 -8 11Z':
     'M-11 -12 C37 -11 55 -71 116 -86 Q81 -49 69 -4 Q69 30 119 83 C65 74 39 15 -11 12Z'
@@ -26,9 +25,9 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
   local(c,0,0,0,1,1)
   if(id===1){
     for(let i=6;i>=0;i--){
-      const u=81+i*24,h=122-i*8+beat*9,tip=u+103-i*3
-      fill(c,'M'+u+' -50 Q'+(u+12)+' '+(-h-66)+' '+tip+' '+(-h-19)+' Q'+(u+27)+' '+(-h-25)+' '+(u+30)+' -48Z',gradient(c,0,-154,0,-55,'#ffcb54',fin,'#872744'),dark,3)
-      fill(c,'M'+(u+5)+' -62 Q'+(u+18)+' '+(-h-48)+' '+(tip-6)+' '+(-h-21),null,'#ffec92',3)
+      const u=78+i*24,h=111-i*7+beat*6,tip=u+112-i*1.7
+      fill(c,'M'+u+' -36 Q'+(u+12)+' '+(-h-65)+' '+tip+' '+(-h-19)+' Q'+(u+43)+' '+(-h-15)+' '+(u+29)+' -28Z',gradient(c,0,-154,0,-37,'#ffe464',fin,'#9a2551','#3a1a3d'),dark,3)
+      for(let j=0;j<4;j++)fill(c,'M'+(u+4+j*4)+' -55 Q'+(u+20+j*5)+' '+(-h-54+j*7)+' '+(tip-7)+' '+(-h-21),null,j===0?'#fff296':'#ffbc6355',j===0?3:1.5)
     }
   } else if(id===4){
     fill(c,'M18 -28 Q19 -119 83 -111 Q246 -91 319 -24 L287 -9 L81 -30Z',gradient(c,0,-102,0,-30,'#38effa','#0848a2'),dark,3)
@@ -67,11 +66,21 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
       oval(c,u,v,r()*4+1,r()*3+1,id===4?'#1a7899':back,'#fff6ae86',1.3)
     }
   }
-  for(let j=-5;j<5;j++){
-    for(let i=0;i<18;i++){
-      const u=102+i*12+(j%2)*6,v=j*10+(u-160)*.04
-      fill(c,'M'+u+' '+v+'q10 5 0 10',null,r()>.7?'#fffcbf75':'#12345636',1.4)
+  if(length>160){
+    const shine=c.createRadialGradient(172,-29,0,172,-29,136)
+    shine.addColorStop(0,'#fff8da47')
+    shine.addColorStop(.42,'#87fff123')
+    shine.addColorStop(1,'#081c421f')
+    fill(c,profile,shine)
+    for(let j=-6;j<6;j++){
+      for(let i=0;i<23;i++){
+        const u=100+i*10+(j%2)*5,v=j*8+(u-182)*.065
+        const flash=sin(u*.05+v*.13+t*3)>.75 && j<0
+        fill(c,'M'+u+' '+v+'q9 4 0 8',flash?'#b7ffff3f':null,r()>.73?'#fff8be88':'#10375638',1.12)
+      }
     }
+    fill(c,'M75 -42 Q162 -85 258 -29 Q184 -57 125 -30Z','#ffffff54')
+    fill(c,'M80 38 Q152 59 261 22 Q197 66 125 60Z','#dd60294a')
   }
   fill(c,'M59 -27 Q115 -74 230 -40 Q153 -58 99 -22Z','#b6ffff68')
   fill(c,'M103 10 Q214 -11 326 2 Q227 1 174 15Z','#fffaca87')
@@ -84,7 +93,7 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
   fill(c,'M87 -40 Q126 -2 89 43 L68 37 Q110 32 87 -40Z',dark)
   fill(c,'M72 -30 Q97 -11 77 18 Q89 -13 72 -30 M41 23 Q63 29 79 21 Q71 37 41 23','#fff7bf')
   fill(c,'M18 -18 Q32 -34 77 -37 Q42 -28 18 -18','#ffffff9c')
-  const eye=id===0?17:13
+  const eye=id===0?16:12.6
   oval(c,49,-12,eye+3,eye+3,dark,'#ffeda9',2)
   oval(c,49,-12,eye,eye,gradient(c,40,-24,56,1,'#ff9923','#fff3a3'))
   oval(c,46,-12,eye*.72,eye*.78,'#06172a')
@@ -98,5 +107,34 @@ export function drawFish(c,fish,x,y,length,dir,angle,t,kick=1) {
   for(let i=0;i<5;i++)line(c,11,6,45+i*9,9+i*6,'#fff0bc99',1.5)
   c.restore()
   if(id===7)for(let i=0;i<5;i++)poly(c,[[264+i*12,-23+tail],[277+i*12,-27+tail],[271+i*12,-16+tail]],gold,ink,1)
+  c.restore()
+}
+
+let skin
+export function atWaterline(c,fish,x,y,L,dir,angle,t,energy,horizon) {
+  if(!skin){
+    skin=document.createElement('canvas')
+    skin.width=1280;skin.height=720
+  }
+  const brush=skin.getContext('2d')
+  brush.clearRect(0,0,1280,720)
+  drawFish(brush,fish,x,y,L,dir,angle,t,energy)
+  const base=Math.round(horizon)
+  const lo=Math.floor(Math.max(0,x+(dir>0?-L*1.2:-140)))
+  const w=Math.min(1280-lo,Math.ceil(L*1.2+155))
+  c.save()
+  // Ripples compress and break the reflected silhouette.
+  for(let i=0;i<104;i+=3){
+    const dx=sin(i*.6+t*4)*9+sin(i*.13+t)*12
+    c.globalAlpha=(.46-i*.0035)*(.8+.19*sin(t*6+i*2.1))
+    c.drawImage(skin,lo,base-3*i-9,w,9,lo+dx,base+i,w,3)
+  }
+  c.globalAlpha=1
+  c.drawImage(skin,lo,0,w,base,lo,0,w,base)
+  for(let i=0;i<196;i+=4){
+    const dx=sin(i*.21+t*6)*4+sin(i*.07-t*8)*6
+    c.globalAlpha=.83*Math.exp(-i*.018)
+    c.drawImage(skin,lo,base+i,w,4,lo+dx,base+i*.75,w,3)
+  }
   c.restore()
 }
