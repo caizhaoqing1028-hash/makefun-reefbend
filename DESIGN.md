@@ -1,6 +1,18 @@
-# REEFBEND
+# REEFBEND • The Black Tide
 
 Give line to save it, but turn the fish before it spends that line on the reef.
+
+## The three-dimensional edition
+
+An adult angler in foul-weather gear braces on a pitching foredeck. A low camera follows the running fish, while a higher camera reveals moving shoals and a submerged one follows the float. The pole and trace share a world-space joint. Both the moving jaw and the lure use the same hook point.
+
+The decisive mistake in the first design was treating distance from a reef as purely good. A skilled angler should deliberately bring the fish close. Finish a burst in the narrow current beside a reef with line under control and the wake brings the fish two metres closer. Miss to the outside and the line starts scraping. Miss to the inside and the fish escapes the current. The three forecasts show the consequences of keeping each input through the burst.
+
+Five casts make an expedition. Money from a sale buys tackle that changes the next cast. Tagging and releasing a fish opens one shot at that coast's prehistoric hunter. Release the hunter on a second tag to draw out something older. Lose the trail and the food chain resets. The crew logs both caught value and spendable proceeds, so freeing a large fish has a visible cost.
+
+Eight grounds range from a lighthouse to a sunken fleet, blue ice and a drowned abbey. Select the weather as well as the tide. A gale pushes the lure, tightens the cast window and drives a stronger surge, but it pays a premium. Silhouette, jaws, flank markings, teeth, fins and swimming action help identify the animal. Lightning, rain, foam and human motion support the fight while leaving the line readable.
+
+In the new frames the skipper, bent rod, running fish, live daybook and reef choice share one view. The next frames show an actual guided cast, an underwater strike and a weighed catch with the day's trade options.
 
 ## Picking a game
 
@@ -14,7 +26,7 @@ Play the first. Look for opposite answers on one run. In open water pay out, the
 
 ## Four frames
 
-1. Sunlit breakwater. Near-left cork rod and a metal spool. A dark bowed tip high against open sky, bright trace into the jaw of a striped fish twisting above the wash. A live reef call compares choices, with prior landings and value above the water.
+1. The skipper fights a prehistoric predator in a squall. A dark bowed tip and bright trace lead into the open jaws of the fish. A live forecast compares the choices, with prior landings and value above the water.
 2. Another coast, a different tide. Birds and wakes show what has moved. A dotted ballistic path shows where the selected rig lands.
 3. Down at the hook. A cautious different species tests the bait below the surface. Watch the float for commitment.
 4. Weigh-in. A day's best fish on a measured board beside a ledger and a real tackle purchase.

@@ -2,13 +2,15 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Reefbend · Five casts at sea</title>
+<title>REEFBEND • The Black Tide</title>
 <link rel="icon" href="data:,">
 <style>
 *{margin:0}
-body{background:#052637;display:grid;place-items:center;height:100dvh;overflow:hidden}
-canvas{width:min(100vw,177.77778dvh);aspect-ratio:16/9;touch-action:none;user-select:none}
+body{background:#030c14;display:grid;place-items:center;height:100dvh;overflow:hidden}
+canvas{position:absolute;inset:0;margin:auto;width:min(100vw,177.77778dvh);aspect-ratio:16/9;touch-action:none;user-select:none}
+#sea{pointer-events:none}
 </style>
-<canvas width="1280" height="720" aria-label="Reefbend fishing game. Hold Space to cast. Lift on the bite. A and D steer. P pauses."></canvas>
+<canvas id="sea" width="1280" height="720"></canvas>
+<canvas id="play" width="1280" height="720" aria-label="Reefbend fishing game. Hold Space to cast. Lift on the bite. A and D steer. P pauses."></canvas>
 <script type="module" src="./main.js"></script>
 </html>

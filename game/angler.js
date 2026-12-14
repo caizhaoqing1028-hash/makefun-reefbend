@@ -1,9 +1,9 @@
 import { fightTick, hookFish, clamp, step } from './line-fight.js'
-import { inspectCast, shoals, rods, coasts, castPath } from './tidewater.js'
+import { inspectCast, shoals, rods, coasts, currents, castPath, fishery, resident } from './tidewater.js'
 import { newDay, weigh, storeDay, tagCatch, sell, fitRig, unsold } from './catch-log.js'
 
 export function launch(day,sound) {
-  const g={day,sound,clock:0,keys:new Set(),buttons:[],paused:false,muted:false,notice:''}
+  const g={day,sound,clock:0,keys:new Set(),buttons:[],paused:false,muted:false,notice:'',yaw:0}
   ready(g,day.trail===day.site?1:0)
   return g
 }
@@ -21,13 +21,65 @@ function enter(g,next) {
   if(['flight','aim','land','dock'].includes(next))g.saved=storeDay(g.day)
 }
 function ready(g,index) {
-  focusSchool(g,index)
+  g.spot=null
+  g.f=null
+  if(g.day.pin!=null&&g.day.casts<5)plotCourse(g)
+  else focusSchool(g,index)
   enter(g,g.day.casts<5?'aim':'dock')
 }
 export function focusSchool(g,index) {
   const school=shoals(g.day)[index]
   g.target=index
   g.aim={metres:school.metres,x:school.x}
+}
+export function openGuide(g){
+  g.origin=g.mode
+  const pin=fishery[g.day.pin]
+  g.page=pin?.site??g.day.site
+  g.pick=pin?.slot??(g.day.log.at(-1)?.site===g.page?fishery[g.day.log.at(-1).id].slot:0)
+  g.yaw=0
+  enter(g,'guide')
+}
+// Planning preselects conditions and depth. Power and compensation for lateral
+// drift stay in the player's hands. A pin cannot grant an unearned live tag.
+function plotCourse(g){
+  const d=g.day
+  const wanted=fishery[d.pin]
+  if(!wanted){focusSchool(g,0);return}
+  d.site=wanted.site
+  if(wanted.slot<=8){
+    d.tide=[1,0,2][Math.floor(wanted.slot/3)]
+    if(wanted.slot===2&&d.sky===2)d.sky=0
+  }
+  if(wanted.slot===13){d.sky=2;d.tide=1}
+  if(wanted.slot>=9&&wanted.slot<=12){
+    d.tide=2
+    if(wanted.slot===12&&!d.crest)d.sky=2
+  }
+  const schools=shoals(d)
+  let target=schools.find(s=>s.fish===wanted)
+  if(!target&&d.chain===1&&d.trail===d.site&&wanted.tier>=4&&wanted.tier<=5)target=schools[1]
+  target??=schools[0]
+  d.depth=target.depth
+  const selected=[d.rod,...d.owned].find(i=>rods[i].range>target.metres-1.75&&(target.fish.depth!==1||rods[i].sound>=150))
+  if(selected!==undefined)d.rod=selected
+  focusSchool(g,target.index)
+}
+function browse(g,cmd){
+  if(cmd==='page'||cmd==='prev'){
+    g.page=(g.page+coasts.length+(cmd==='prev'?-1:1))%coasts.length
+    g.yaw=0
+  }
+  if(cmd.startsWith('pick')){g.pick=Number(cmd.slice(4));g.yaw=0}
+  if(cmd==='up'||cmd==='down'){g.pick=(g.pick+(cmd==='down'?1:13))%14;g.yaw=0}
+  if(cmd==='plan'&&g.day.casts<5){
+    const kind=resident(g.page,g.pick)
+    g.day.pin=g.day.pin===kind.id?null:kind.id
+    if(g.day.pin!=null)plotCourse(g)
+    enter(g,'aim')
+    g.sound('save')
+  }
+  if(cmd==='back'||cmd==='book')enter(g,g.origin==='aim'?'aim':'dock')
 }
 function shop(g,cmd) {
   const day=g.day
@@ -46,18 +98,24 @@ function shop(g,cmd) {
       ready(g,0)
       break
     case 'back':
-      if(g.mode==='confirm'||g.mode==='guide')enter(g,'dock')
+      if(g.mode==='confirm'||g.mode==='history')enter(g,'dock')
       else if(day.casts===5)enter(g,'dock')
-      else enter(g,'aim')
+      else{
+        if(day.pin!=null)plotCourse(g)
+        enter(g,'aim')
+      }
       break
     case 'book':
       enter(g,'dock')
       break
     case 'guide':
-      if(g.mode==='dock'){g.page=0;enter(g,'guide')}
+      if(g.mode==='dock')openGuide(g)
       break
-    case 'page':
-      g.page=1-g.page
+    case 'history':
+      enter(g,'history')
+      break
+    case 'recent':
+      if(g.mode==='dock'&&last&&last.cast===day.casts&&g.f?.end==='net')enter(g,'land')
       break
     case 'tag':
       if(g.mode==='land'&&tagCatch(day)){
@@ -95,9 +153,12 @@ function selectCast(g,cmd) {
     return
   }
   if(cmd==='book')return enter(g,'dock')
+  if(cmd==='guide')return openGuide(g)
+  if(cmd==='unpin')day.pin=null
   if(cmd==='target')focusSchool(g,(g.target+1)%3)
-  if(cmd==='tide'||cmd==='site'){
-    day[cmd]=(day[cmd]+1)%3
+  if(cmd.startsWith('school'))focusSchool(g,Number(cmd.at(-1)))
+  if(cmd==='tide'||cmd==='site'||cmd==='sky'){
+    day[cmd]=(day[cmd]+1)%(cmd==='site'?coasts.length:3)
     focusSchool(g,g.target)
   }
   if(cmd==='depth')day.depth=1+day.depth%3
@@ -121,7 +182,8 @@ export function action(g,cmd) {
     return
   }
   if(g.paused)return
-  if(['land','lost','dock','confirm','guide'].includes(g.mode))return shop(g,cmd)
+  if(g.mode==='guide')return browse(g,cmd)
+  if(['land','lost','dock','confirm','history'].includes(g.mode))return shop(g,cmd)
   if(g.mode==='aim')return selectCast(g,cmd)
   if(cmd!=='go')return
   switch(g.mode){
@@ -129,7 +191,7 @@ export function action(g,cmd) {
     case 'strike':setHook(g);break
     case 'fight':g.held=true;break
     case 'net':
-      if(g.time<.28)return
+      if(g.time<.185)return
       enter(g,'lift')
       g.sound('splash')
       break
@@ -146,9 +208,13 @@ export function release(g) {
   g.cast=castPath(day,g.aim,rig,charge(g))
   const reading=inspectCast(day,g.cast)
   g.spot=reading.spot
+  g.f=null
   g.miss=reading.detail
+  g.departing=shoals(day)
   if(day.trail!==null){
     day.trail=null
+    day.chain=0
+    day.crest=false
     focusSchool(g,g.target)
   }
   day.casts+=1
@@ -164,7 +230,7 @@ function setHook(g) {
   const {wall}=coasts[site]
   const offset=(g.cast.x+g.cast.drift-675)/335
   const lane=clamp(offset*(wall-1.7),.8-wall,wall-.8)
-  g.f=hookFish(g.spot.fish,rods[rod],lane,g.cast.metres,wall,seed+casts)
+  g.f=hookFish(g.spot.fish,rods[rod],lane,g.cast.metres,wall,seed+casts,currents(g.day))
   g.hookDelay=g.time
   g.turnTime=-1
   g.oldSide=g.f.side
@@ -210,6 +276,7 @@ function playRun(g,axis) {
   const f=g.f
   const previous=f.phase
   const saves=f.saves
+  const rides=f.rides
   const before=f.side
   const scraped=f.scrape>0
   fightTick(f,g.held,axis||g.steer)
@@ -219,6 +286,7 @@ function playRun(g,axis) {
   }
   if(f.scrape&&!scraped)g.sound('rock')
   if(f.saves>saves)g.sound('save')
+  if(f.rides>rides)g.sound('ride')
   if(f.phase!==previous){
     const at={load:'tap',run:'splash',rest:'chime'}
     g.sound(at[f.phase])
@@ -235,8 +303,8 @@ export function tick(g) {
   switch(g.mode){
     case 'aim': {
       const range=+g.keys.has('up')-g.keys.has('down')
-      g.aim.x=clamp(g.aim.x+axis*290*step,240,1120)
-      g.aim.metres=clamp(g.aim.metres+range*6*step,3,19)
+      g.aim.x=clamp(g.aim.x+axis*290*step,125,1170)
+      g.aim.metres=clamp(g.aim.metres+range*6*step,3,21)
       break
     }
     case 'flight':
@@ -248,11 +316,16 @@ export function tick(g) {
       break
     case 'fight':playRun(g,axis);break
     case 'net':
-      if(g.time>=3.4)escapeHook(g,'Missed the net','Click again when the hoop opens.')
+      if(g.time>=3.4)escapeHook(g,'Missed the lift','Click again when the net or sling opens.')
+      break
+    case 'guide':
+    case 'land':
+    case 'dock':
+      g.yaw=(g.yaw+axis*1.88*step)%6.283185307179586
       break
     case 'lift':
       if(g.time>=1.08){
-        weigh(g.day,{fish:g.spot.fish,kg:g.kg})
+        weigh(g.day,{fish:g.spot.fish,kg:g.kg,rides:g.f.rides,saves:g.f.saves,elapsed:g.f.elapsed})
         enter(g,'land')
         g.sound('land')
       }
