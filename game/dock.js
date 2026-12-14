@@ -58,7 +58,7 @@ function sample(c,g,item,land,oceanFrame){
     ruler(c,fish,item)
     serif(c,kgText(item.kg),43,425,36,milk,'left',218)
     label(c,money(item.value),277,424,28,gold)
-    label(c,item.rides+' wakes   /   '+item.saves+' saves',657,414,19,mint,'right')
+    label(c,item.rides+(item.rides===1?' wake':' wakes')+'   /   '+item.saves+(item.saves===1?' save':' saves'),657,414,19,mint,'right')
     label(c,item.elapsed.toFixed(1)+' s   ·   '+rods[item.rig].name,657,438,15,muted,'right',630)
   }else{
     label(c,'Sell a catch for tackle or tag it to follow a giant.',49,423,21,milk)
@@ -91,7 +91,7 @@ function journal(c,g,land){
   }
   const wake=d.rides>=2
   label(c,'Goal  '+money(challenge(d))+(d.goalPaid?'    ✓ +$12':'    / +$12'),x,342,16,d.goalPaid?mint:muted)
-  label(c,d.rides+' wakes'+(wake?'    ✓ +$36':'    / 2 for $36'),1242,342,16,wake?mint:muted,'right')
+  label(c,d.rides+(d.rides===1?' wake':' wakes')+(wake?'    ✓ +$36':'    / 2 for $36'),1242,342,16,wake?mint:muted,'right')
   rule(c,x,365,512,'#6399a6')
   caps(c,'Spendable',x,392,14,muted)
   serif(c,money(d.coins),x,428,34,gold)
@@ -122,7 +122,7 @@ function market(c,g){
   button(c,g,'history',270,645,171,49,'H   History',milk,17)
   button(c,g,'retry',450,645,188,49,'R   Replay day',milk,17)
   const latest=d.log.at(-1)
-  const show=latest&&latest.cast===d.casts&&g.f?.end==='net'
+  const show=latest&&!latest.tagged&&latest.cast===d.casts
   if(show)button(c,g,'recent',648,645,186,49,'L   Last catch',milk,17)
   else label(c,'Seed  '+d.seed,740,670,16,muted,'center')
   button(c,g,over?'next':'back',844,645,394,49,over?'Space   Start next day':'Space   Return to sea',gold,19)
@@ -175,6 +175,40 @@ function history(c,g,oceanFrame){
   if(!d.archive.length)label(c,'Start your next day to archive this expedition.',640,374,23,milk,'center')
   button(c,g,'back',443,619,393,57,'B   Back to the log',gold)
 }
+function fightReview(c,g){
+  const f=g.f
+  const frames=[...g.recent.map(o=>o.state),f]
+  const save=g.review
+  const start=frames[0].elapsed,len=Math.max(.01,f.elapsed-start)
+  const X=t=>61+(t-start)/len*575,Y=t=>486-.661*t
+  panel(c,34,374,632,290,'#051520e6','#81c5ce82',12)
+  caps(c,'Final '+len.toFixed(1)+' s   /   Tension',59,400,15,mint)
+  label(c,'Peak '+Math.round(f.peak)+'%',634,400,16,gold,'right')
+  box(c,61,422,575,13,0,'#a94c3d56')
+  box(c,61,480,575,8,0,'#ce984646')
+  line(c,61,486,636,486,'#c6e3ee54',1.2)
+  for(let j=1;j<frames.length;j++){
+    const a=frames[j-1],b=frames[j]
+    const tone=b.scrape||b.tension>=78?red:b.tension<12?gold:mint
+    line(c,X(a.elapsed),Y(a.tension),X(b.elapsed),Y(b.tension),tone,2.7)
+  }
+  jewel(c,636,Y(f.tension),5.4,red)
+  if(save){
+    const x=X(save.state.elapsed)
+    line(c,x,417,x,494,gold,1.25)
+    jewel(c,x,Y(save.state.tension),5.9,milk)
+    const dt=(save.ticks/120).toFixed(2)+' s'
+    caps(c,'Alternate input   /   '+dt+' before loss',60,523,14,gold)
+    serif(c,save.command,60,566,31)
+    const result=save.net?'Net ready':Math.round(save.tension)+'% tension    ·    '+save.room.toFixed(1)+' m clear'
+    label(c,result,61,608,21,mint)
+    label(c,'Projected at the instant of loss',61,639,15,muted,'left',600)
+  }else{
+    caps(c,'Try on your next run',60,531,15,gold)
+    label(c,f.fish.cue,60,579,23,milk,'left',720,573)
+    label(c,'Watch for the windup. Leave room to turn.',60,624,17,muted)
+  }
+}
 export function dockView(c,g,oceanFrame){
   const d=g.day
   const land=g.mode==='land'
@@ -193,7 +227,8 @@ export function dockView(c,g,oceanFrame){
     }
     label(c,row,756,y,19,milk)
     if(g.f&&g.f.end&&g.f.end!=='net'){
-      label(c,'Peak '+Math.round(g.f.peak)+'%   /   '+g.f.saves+' saves   /   '+g.f.rides+' wakes',756,447,18,muted)
+      label(c,'Saves   '+g.f.saves+'    /    Wakes   '+g.f.rides+'    /    '+g.f.elapsed.toFixed(1)+' s',756,447,18,muted)
+      fightReview(c,g)
     }
     button(c,g,'back',756,513,446,59,d.casts===5?'Space   Day log':'Space   Cast again',gold)
     return

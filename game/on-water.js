@@ -280,7 +280,7 @@ function readBite(c,g,shot){
   label(c,tip,654,676,20,milk,'center')
   if(fish){
     caps(c,'Bait camera',1247,601,15,gold,'right')
-    label(c,lift?'Committed':g.strikes+' taps felt',1247,642,24,milk,'right')
+    label(c,lift?'Committed':g.strikes+(g.strikes===1?' tap felt':' taps felt'),1247,642,24,milk,'right')
     label(c,fish.cue,1247,678,17,mint,'right',650,368)
   }
   c.restore()
@@ -306,7 +306,7 @@ export function waterView(c,g,shot){
     shadow(c)
     caps(c,kind.kind,31,591,16,gold)
     serif(c,kind.name,31,634,32,milk,'left',339)
-    label(c,g.f.elapsed.toFixed(1)+' s   /   '+g.f.rides+' wakes   /   '+g.f.saves+' saves',32,674,17,mint)
+    label(c,g.f.elapsed.toFixed(1)+' s   /   Wakes  '+g.f.rides+'   /   Saves  '+g.f.saves,32,674,17,mint)
     serif(c,title,640,589,38,gold,'center',479)
     if(ready){
       line(c,468,632,812,632,'#3b5461',4)

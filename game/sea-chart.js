@@ -189,7 +189,7 @@ export function seaChart(c,g){
   if(d.site!==g.day.site)route(c,g.clock,g.day.site,d.site)
   for(let i=0;i<8;i++)pin(c,g,i)
   c.save();shadow(c)
-  caps(c,'Reefbend   /   Day '+d.number+'   ·   '+(5-d.casts)+' casts left',33,36,15,gold)
+  caps(c,'Reefbend   /   Day '+d.number+'   ·   '+(5-d.casts)+(d.casts===4?' cast left':' casts left'),33,36,15,gold)
   serif(c,'The Black Tide',32,83,43)
   label(c,'A / D    Browse grounds       Tab    Choose a school',35,669,17,milk,'left',630)
   c.restore()

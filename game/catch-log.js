@@ -8,7 +8,7 @@ export function newDay(old, repeat=false) {
     coins:bank?.coins??0, owned:[...(bank?.owned??[0])], rod:bank?.rod??0,
     best:{...bank?.best}, history:bank?.history??0, log:[], casts:0, trail:null,
     chain:0,crest:false,goalPaid:false,events:[],archive:[...(bank?.archive??[])],
-    medals:{...bank?.medals},rides:0,pin:bank?.pin??null,fuel:1,lastGuide:null
+    medals:{...bank?.medals},rides:0,pin:bank?.pin??null,fuel:1,lastGuide:null,awaiting:false
   }
   if(old&&!repeat){
     const kept=old.log.filter(c=>!c.sold&&!c.tagged)
@@ -41,6 +41,7 @@ export function weigh(day, catchOfDay) {
     rides:catchOfDay.rides??0,saves:catchOfDay.saves??0,elapsed:catchOfDay.elapsed??0
   }
   day.log.push(catchRecord)
+  day.awaiting=true
   day.rides+=catchRecord.rides
   if(record)day.best[fish.name]=kg
   if(day.pin===fish.id)day.pin=null
@@ -64,6 +65,7 @@ export function tagCatch(day) {
   const level=tagLevel(fishery[last.id])
   if(!level)return
   last.tagged=true
+  day.awaiting=false
   day.trail=last.site
   day.chain=level
   day.crest=last.rides>0
@@ -77,6 +79,7 @@ export function unsold(day) {
 export function sell(day, item) {
   if(!day.log.includes(item)||item.sold||item.tagged)return
   item.sold=true
+  if(item.cast===day.casts)day.awaiting=false
   day.coins+=item.value
   day.events.push(item.name+'   +$'+item.value)
 }

@@ -21,7 +21,7 @@ The game uses native browser modules and WebGL 2. It needs no build, package man
 2. Let the little taps pass. When the float dives, click or press Space once to set the hook.
 3. Read the fish. Give it room during a run. While it rests, hold to reel. Too much slack lets it spit the hook.
 4. A fish at the reef needs a sideways sweep. Use A/D or move the mouse left or right, returning to the centre to relax the rod. The three forecasts assume you continue the indicated input until the end of the current rush. A scrape is still recoverable. Release and sweep out quickly at the cost of 1.25 m.
-5. The turquoise strip by the reef marks the wake. Finish a rush there with 22–78% tension and no scrape to recover two metres for free.
+5. The turquoise strip by the reef marks the wake. Finish a rush there with 22–78% tension and no scrape to recover two metres for free. If you lose the fight, the log replays up to five seconds of tension and tests other inputs from earlier positions. The comparison stops at the original loss.
 6. Click again to net the fish or secure the sling. Sell for tackle, keep the catch in the log or release it with a tag. Each tag reveals a new trail for one cast at that ground.
 
 ## Plan five casts

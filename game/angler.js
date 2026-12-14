@@ -1,11 +1,14 @@
-import { fightTick, hookFish, clamp, step, motorTow } from './line-fight.js'
+import { fightTick, hookFish, clamp, step, motorTow, lastChance } from './line-fight.js'
 import { inspectCast, shoals, rods, coasts, currents, castPath, fishery, resident } from './tidewater.js'
 import { newDay, weigh, storeDay, tagCatch, sell, fitRig, unsold } from './catch-log.js'
 
 export function launch(day,sound) {
   const g={day,sound,clock:0,keys:new Set(),buttons:[],paused:false,muted:false,notice:'',yaw:0}
   try{g.muted=localStorage.getItem('reefbend.sound')==='off'}catch{}
-  ready(g,day.trail===day.site?1:0)
+  if(day.awaiting&&day.log.at(-1)?.cast===day.casts){
+    focusSchool(g,0)
+    enter(g,'land')
+  }else ready(g,day.trail===day.site?1:0)
   return g
 }
 function clearControls(g) {
@@ -122,6 +125,7 @@ function shop(g,cmd) {
       ready(g,0)
       break
     case 'back':
+      if(g.mode==='land'||g.mode==='dock')day.awaiting=false
       if(g.mode==='confirm'||g.mode==='history')enter(g,'dock')
       else if(day.casts===5)enter(g,'dock')
       else{
@@ -139,7 +143,7 @@ function shop(g,cmd) {
       enter(g,'history')
       break
     case 'recent':
-      if(g.mode==='dock'&&last&&last.cast===day.casts&&g.f?.end==='net')enter(g,'land')
+      if(g.mode==='dock'&&last&&!last.tagged&&last.cast===day.casts)enter(g,'land')
       break
     case 'tag':
       if(g.mode==='land'&&tagCatch(day)){
@@ -207,6 +211,7 @@ export function action(g,cmd) {
   if(cmd==='pause'){
     g.paused=!g.paused
     clearControls(g)
+    g.liftRequested=false
     if(g.mode==='charge')enter(g,'aim')
     g.help=0
     return
@@ -231,7 +236,8 @@ export function action(g,cmd) {
     case 'strike':setHook(g);break
     case 'fight':g.held=true;break
     case 'net':
-      if(g.time<.185)return
+      if(g.time<.185){g.liftRequested=true;return}
+      g.liftRequested=false
       enter(g,'lift')
       g.sound('splash')
       break
@@ -249,6 +255,9 @@ export function release(g) {
   const reading=inspectCast(day,g.cast)
   g.spot=reading.spot
   g.f=null
+  g.review=null
+  g.liftRequested=false
+  day.awaiting=false
   g.miss=reading.detail
   g.departing=shoals(day)
   if(day.trail!==null){
@@ -272,6 +281,7 @@ function setHook(g) {
   const offset=(g.cast.x+g.cast.drift-675)/335
   const lane=clamp(offset*(wall-1.7),.8-wall,wall-.8)
   g.f=hookFish(g.spot.fish,rods[rod],lane,g.cast.metres,wall,seed+casts,currents(g.day))
+  g.recent=[]
   g.hookDelay=g.time
   g.turnTime=-1
   g.oldSide=g.f.side
@@ -308,13 +318,18 @@ function waitForTake(g) {
   }
 }
 const recover={
-  'Reef snag':'Release and sweep away before the rock cuts the line.',
-  'Line snapped':'Stop winding before the surge. A sweep adds load.',
+  'Reef snag':'The line stayed on the rock too long. Start the turn sooner.',
+  'Line snapped':'The load reached 100%. Ease off before the peak.',
   'Slack hook':'Wind in the moment the fish tires.',
   'Empty spool':'Save a few metres for a late run.'
 }
 function playRun(g,axis) {
   const f=g.f
+  const steps=Math.round(f.elapsed/step)
+  if(steps%12===0){
+    g.recent.push({state:{...f},steps})
+    if(g.recent.length>51)g.recent.shift()
+  }
   const previous=f.phase
   const saves=f.saves
   const rides=f.rides
@@ -334,7 +349,10 @@ function playRun(g,axis) {
   }
   if(g.held&&g.time%.14<step)g.sound('reel')
   if(f.end==='net')enter(g,'net')
-  else if(f.end)escapeHook(g,f.end,recover[f.end])
+  else if(f.end){
+    g.review=lastChance(g.recent,f)
+    escapeHook(g,f.end,recover[f.end])
+  }
 }
 export function tick(g) {
   if(g.paused)return
@@ -357,7 +375,8 @@ export function tick(g) {
       break
     case 'fight':playRun(g,axis);break
     case 'net':
-      if(g.time>=3.4)escapeHook(g,'Missed the lift','Click again when the net or sling opens.')
+      if(g.liftRequested&&g.time>=.185)action(g,'go')
+      else if(g.time>=3.4)escapeHook(g,'Missed the lift','Click again when the net or sling opens.')
       break
     case 'guide':
     case 'land':

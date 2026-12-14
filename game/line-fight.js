@@ -162,3 +162,33 @@ export function projectRun(f, reel, steer) {
   while (!copy.end && (escape?copy.phase==='rest'&&copy.scrape:copy.phase!=='rest')) fightTick(copy, reel, steer)
   return copy
 }
+
+// Try another input at past positions, for exactly as many fixed steps as
+// actually elapsed. Report a reprieve only if the line is still viable at
+// the moment the original fight ended. This never advances the live fight.
+export function lastChance(history,lost){
+  for(let i=history.length-1;i>=0;i--){
+    const {state,steps}=history[i]
+    const ticks=Math.round(lost.elapsed/step)-steps
+    if(ticks<30)continue
+    const away=state.scrape?-Math.sign(state.lane):-state.side
+    const side=away<0?'A':'D'
+    const moves=[
+      [false,0,'Release'],[false,away,'Release + '+side],
+      [true,0,'Hold reel'],[true,away,'Reel + '+side]
+    ]
+    let best=null
+    for(const [reel,pull,command] of moves){
+      const sim={...state}
+      for(let j=0;j<ticks&&!sim.end;j++)fightTick(sim,reel,pull)
+      if(sim.end==='net')return {state,ticks,command,net:true}
+      if(sim.end||sim.scrape||sim.tension<10||sim.tension>87||sim.distance>sim.rig.spool-.28)continue
+      const room=sim.wall-Math.abs(sim.lane)
+      if(room<.24)continue
+      const merit=room*.51-Math.abs(sim.tension-45)*.043-.088*sim.distance
+      if(!best||merit>best.merit)best={state,ticks,command,merit,room,tension:sim.tension}
+    }
+    if(best)return best
+  }
+  return null
+}
